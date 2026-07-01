@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "CrisisMapReport",
-  "description": "A single missing person or status report for the Crisis-Map La Guaira project.",
+  "description": "A single missing person or status report for the Alerta La Guaira project.",
   "type": "object",
   "properties": {
     "id": {

@@ -1,7 +1,7 @@
-// Crisis-Map La Guaira - Admin Dashboard Logic
+// Alerta La Guaira - Admin Dashboard Logic
 
-const LOCAL_STORAGE_KEY = 'crisis_reports';
-const SEED_DATA_PATH = './data/reports.json';
+const LOCAL_STORAGE_KEY = APP_CONFIG.localStorageKey;
+const SEED_DATA_PATH = APP_CONFIG.seedDataPath;
 
 let reports = [];
 let state = {
@@ -11,7 +11,7 @@ let state = {
 
 const translations = {
   es: {
-    brand_title: "CRISIS-MAP PANEL DE CONTROL",
+    brand_title: `${APP_CONFIG.appNameBase.toUpperCase()} ${APP_CONFIG.region.toUpperCase()} - PANEL DE CONTROL`,
     brand_subtitle: "Consola de Voluntarios",
     btn_back_map: "Volver al Mapa Público",
     metric_title: "Métricas del Registro",
@@ -52,7 +52,7 @@ const translations = {
     toggle_theme: "Cambiar tema"
   },
   en: {
-    brand_title: "CRISIS-MAP CONTROL PANEL",
+    brand_title: `${APP_CONFIG.appNameBase.toUpperCase()} ${APP_CONFIG.region.toUpperCase()} - CONTROL PANEL`,
     brand_subtitle: "Volunteer Console",
     btn_back_map: "Back to Public Map",
     metric_title: "Registry Metrics",
@@ -118,6 +118,10 @@ function applyLanguage(lang) {
   state.lang = lang;
   document.documentElement.lang = lang;
   localStorage.setItem('lang', lang);
+
+  const baseTitle = `${APP_CONFIG.appNameBase} ${APP_CONFIG.region}`;
+  const suffix = lang === 'es' ? 'Panel de Triage' : 'Triage Panel';
+  document.title = `${baseTitle} - ${suffix}`;
 
   const langText = document.getElementById('lang-toggle-text');
   if (langText) {

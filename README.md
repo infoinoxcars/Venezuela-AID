@@ -1,4 +1,4 @@
-# Project Crisis-Map La Guaira 🗺️🚨
+# Project Alerta La Guaira 🗺️🚨
 
 An open-source, lightweight, crowd-sourced crisis-response and missing-persons locator system designed for the community of La Guaira, Venezuela, following the recent earthquake.
 
@@ -18,6 +18,7 @@ This application is built as a **static-site solution** optimized for fast deplo
 
 The workspace is organized flatly to adhere to GitHub Pages static deployment guidelines:
 
+- 📄 [config.js](file:///Users/fridayos/Desktop/FRIDAY_OS/Venezuela-AID/config.js) — The centralized global configuration file. Defines the application name, target region, Leaflet map center/zoom coordinates, localStorage keys, and active incident details.
 - 📄 [index.html](file:///Users/fridayos/Desktop/FRIDAY_OS/Venezuela-AID/index.html) — The public-facing portal. Displays the Leaflet map with color-coded markers, a searchable side-panel list of missing persons, status filter toggles, and a "Report Missing Person" submission form.
 - 📄 [admin.html](file:///Users/fridayos/Desktop/FRIDAY_OS/Venezuela-AID/admin.html) — The triage portal for volunteers and coordinators. Features a validation queue to approve, reject, or edit submissions before they display on the public map.
 - 📄 [schema.json](file:///Users/fridayos/Desktop/FRIDAY_OS/Venezuela-AID/schema.json) — The formal database schema detailing fields, constraints, and valid enums.
@@ -69,3 +70,27 @@ Database records conform to [schema.json](file:///Users/fridayos/Desktop/FRIDAY_
 2. Navigate to **Settings** -> **Pages**.
 3. Under **Build and deployment**, select **Deploy from a branch** and set the source branch to `main` (or `master`) and directory to `/ (root)`.
 4. Click **Save**. The page will be online in a few minutes.
+
+---
+
+## ⚙️ Customization and Future Region Adaptation
+
+The application is parameterized to allow easy redeployment for other cities or events (e.g., "Alerta Caracas"). To adapt the system:
+
+1. Open [config.js](file:///Users/fridayos/Desktop/FRIDAY_OS/Venezuela-AID/config.js).
+2. Modify the properties in `APP_CONFIG`:
+   ```javascript
+   const APP_CONFIG = {
+     region: "Caracas",                     // Updates site branding titles & translation keys
+     appNameBase: "Alerta",                 // Base name prefix
+     mapCenter: [10.4806, -66.9036],         // Map default coordinates (Caracas)
+     mapZoom: 13,
+     seedDataPath: './data/reports.json',
+     localStorageKey: 'alerta_reports_caracas', // Isolates local browser storage keys
+     eventDetails: {
+       es: "Lluvias 2026",
+       en: "Flooding 2026"
+     }
+   };
+   ```
+3. The page titles, translations, local storage scopes, and mapping focus points will dynamically update instantly!

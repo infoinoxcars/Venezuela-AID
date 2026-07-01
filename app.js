@@ -1,10 +1,10 @@
-// Crisis-Map La Guaira - Core Application Logic
+// Alerta La Guaira - Core Application Logic
 
-// Constants
-const LOCAL_STORAGE_KEY = 'crisis_reports';
-const SEED_DATA_PATH = './data/reports.json';
-const MAP_CENTER = [10.6012, -66.9312]; // La Guaira, Venezuela
-const MAP_ZOOM = 13;
+// Constants from Config
+const LOCAL_STORAGE_KEY = APP_CONFIG.localStorageKey;
+const SEED_DATA_PATH = APP_CONFIG.seedDataPath;
+const MAP_CENTER = APP_CONFIG.mapCenter;
+const MAP_ZOOM = APP_CONFIG.mapZoom;
 
 // App State
 let state = {
@@ -24,8 +24,8 @@ let state = {
 
 const translations = {
   es: {
-    brand_title: "CRISIS-MAP LA GUAIRA",
-    brand_subtitle: "Sismo 2026",
+    brand_title: `${APP_CONFIG.appNameBase.toUpperCase()} ${APP_CONFIG.region.toUpperCase()}`,
+    brand_subtitle: APP_CONFIG.eventDetails.es,
     btn_admin_portal: "Panel de Triage",
     btn_open_form: "Reportar Persona",
     search_placeholder: "Buscar por nombre o lugar...",
@@ -84,8 +84,8 @@ const translations = {
     toggle_theme: "Cambiar tema"
   },
   en: {
-    brand_title: "CRISIS-MAP LA GUAIRA",
-    brand_subtitle: "Earthquake 2026",
+    brand_title: `${APP_CONFIG.appNameBase.toUpperCase()} ${APP_CONFIG.region.toUpperCase()}`,
+    brand_subtitle: APP_CONFIG.eventDetails.en,
     btn_admin_portal: "Triage Panel",
     btn_open_form: "Report Person",
     search_placeholder: "Search by name or location...",
@@ -187,6 +187,10 @@ function applyLanguage(lang) {
   state.lang = lang;
   document.documentElement.lang = lang;
   localStorage.setItem('lang', lang);
+
+  const baseTitle = `${APP_CONFIG.appNameBase} ${APP_CONFIG.region}`;
+  const suffix = lang === 'es' ? 'Localizador de Personas' : 'Missing Persons Locator';
+  document.title = `${baseTitle} - ${suffix}`;
 
   const langText = document.getElementById('lang-toggle-text');
   if (langText) {
