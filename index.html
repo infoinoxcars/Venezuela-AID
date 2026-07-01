@@ -11,6 +11,14 @@
   
   <!-- Local Stylesheet -->
   <link rel="stylesheet" href="app.css">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('theme');
+      const theme = savedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
 </head>
 <body>
 
@@ -18,17 +26,31 @@
   <header class="app-header">
     <div class="brand-section">
       <div class="pulse-red" aria-hidden="true"></div>
-      <h1>CRISIS-MAP LA GUAIRA</h1>
-      <span>Sismo 2026</span>
+      <h1 data-i18n="brand_title">CRISIS-MAP LA GUAIRA</h1>
+      <span data-i18n="brand_subtitle">Sismo 2026</span>
     </div>
     <nav class="nav-links" aria-label="Navegación principal">
+      <div class="header-controls">
+        <!-- Language Button -->
+        <button class="btn-lang" id="btn-lang-toggle" aria-label="Change Language" title="Change Language">
+          <svg class="theme-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+          <span id="lang-toggle-text">English</span>
+        </button>
+        
+        <!-- Theme Button -->
+        <button class="btn-theme" id="btn-theme-toggle" aria-label="Toggle Theme" title="Toggle Theme">
+          <svg id="theme-icon-sun" class="theme-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+          <svg id="theme-icon-moon" class="theme-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          <span id="theme-toggle-text" data-i18n="toggle_theme">Modo Claro</span>
+        </button>
+      </div>
       <a href="admin.html" class="btn btn-secondary" id="btn-admin-portal">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-        Panel de Triage
+        <span data-i18n="btn_admin_portal">Panel de Triage</span>
       </a>
       <button class="btn btn-primary" id="btn-open-form">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        Reportar Persona
+        <span data-i18n="btn_open_form">Reportar Persona</span>
       </button>
     </nav>
   </header>
@@ -41,15 +63,15 @@
       <div class="sidebar-header">
         <div class="search-container">
           <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <input type="text" id="search-box" class="search-input" placeholder="Buscar por nombre o lugar..." aria-label="Buscar personas desaparecidas">
+          <input type="text" id="search-box" class="search-input" data-i18n-placeholder="search_placeholder" placeholder="Buscar por nombre o lugar..." aria-label="Buscar personas desaparecidas">
         </div>
         <div class="filter-pills" role="group" aria-label="Filtrar por estado">
-          <button class="filter-pill active" data-status="All">Todos</button>
-          <button class="filter-pill" data-status="Missing">Desaparecidos</button>
-          <button class="filter-pill" data-status="Found">Encontrados</button>
-          <button class="filter-pill" data-status="Hospitalized">Hospitalizados</button>
-          <button class="filter-pill" data-status="Safe">A Salvo</button>
-          <button class="filter-pill" data-status="Deceased">Fallecidos</button>
+          <button class="filter-pill active" data-status="All" data-i18n="filter_all">Todos</button>
+          <button class="filter-pill" data-status="Missing" data-i18n="filter_missing">Desaparecidos</button>
+          <button class="filter-pill" data-status="Found" data-i18n="filter_found">Encontrados</button>
+          <button class="filter-pill" data-status="Hospitalized" data-i18n="filter_hospitalized">Hospitalizados</button>
+          <button class="filter-pill" data-status="Safe" data-i18n="filter_safe">A Salvo</button>
+          <button class="filter-pill" data-status="Deceased" data-i18n="filter_deceased">Fallecidos</button>
         </div>
       </div>
       <div class="list-container" id="people-list">
@@ -65,7 +87,7 @@
       <div id="map"></div>
       <div class="map-instruction" aria-live="polite">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-        <span>Selecciona un marcador para ver detalles de la persona.</span>
+        <span data-i18n="map_instruction">Selecciona un marcador para ver detalles de la persona.</span>
       </div>
     </section>
 
@@ -75,7 +97,7 @@
   <div class="modal-overlay" id="form-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="modal-title">Reportar Persona Desaparecida / Estatus</h2>
+        <h2 id="modal-title" data-i18n="modal_title">Reportar Persona Desaparecida / Estatus</h2>
         <button class="close-btn" id="btn-close-form" aria-label="Cerrar formulario">&times;</button>
       </div>
       <div class="modal-body">
@@ -84,26 +106,26 @@
             
             <!-- Person Information Group -->
             <div class="form-group full-width">
-              <label for="name-input">Nombre Completo de la Persona *</label>
-              <input type="text" id="name-input" name="fullName" required placeholder="Ej: Juan Carlos Pérez">
+              <label for="name-input" data-i18n="label_full_name">Nombre Completo de la Persona *</label>
+              <input type="text" id="name-input" name="fullName" required data-i18n-placeholder="placeholder_full_name" placeholder="Ej: Juan Carlos Pérez">
             </div>
 
             <div class="form-group">
-              <label for="status-input">Estado Actual *</label>
+              <label for="status-input" data-i18n="label_status">Estado Actual *</label>
               <select id="status-input" name="status" required>
-                <option value="Missing">Desaparecido / Missing</option>
-                <option value="Found">Encontrado (Requiere Triage) / Found</option>
-                <option value="Hospitalized">Hospitalizado / Hospitalized</option>
-                <option value="Safe">Sano y Salvo / Safe</option>
-                <option value="Deceased">Fallecido / Deceased</option>
+                <option value="Missing" data-i18n="status_missing">Desaparecido / Missing</option>
+                <option value="Found" data-i18n="status_found">Encontrado (Requiere Triage) / Found</option>
+                <option value="Hospitalized" data-i18n="status_hospitalized">Hospitalizado / Hospitalized</option>
+                <option value="Safe" data-i18n="status_safe">Sano y Salvo / Safe</option>
+                <option value="Deceased" data-i18n="status_deceased">Fallecido / Deceased</option>
               </select>
             </div>
 
             <div class="form-group">
-              <label>Coordenadas GPS *</label>
+              <label data-i18n="label_gps">Coordenadas GPS *</label>
               <button type="button" id="btn-pick-location" class="location-picker-indicator">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
-                Ubicar en el Mapa
+                <span id="btn-pick-location-text" data-i18n="btn_pick_location">Ubicar en el Mapa</span>
               </button>
               <!-- Hidden coordinate stores for submission -->
               <input type="hidden" id="lat-input" name="latitude" required>
@@ -111,35 +133,35 @@
             </div>
 
             <div class="form-group full-width">
-              <label for="loc-desc-input">Último Lugar Visto (Descripción detallada) *</label>
-              <textarea id="loc-desc-input" name="locationDesc" required placeholder="Ej: Cerca de la Plaza Bolívar, bajo escombros de farmacia o cuadra colindante."></textarea>
+              <label for="loc-desc-input" data-i18n="label_loc_desc">Último Lugar Visto (Descripción detallada) *</label>
+              <textarea id="loc-desc-input" name="locationDesc" required data-i18n-placeholder="placeholder_loc_desc" placeholder="Ej: Cerca de la Plaza Bolívar, bajo escombros de farmacia o cuadra colindante."></textarea>
             </div>
 
             <div class="form-group full-width">
-              <label for="photo-url-input">URL de la Foto (Enlace público o temporal)</label>
-              <input type="url" id="photo-url-input" name="photoUrl" placeholder="https://example.com/foto.jpg">
+              <label for="photo-url-input" data-i18n="label_photo_url">URL de la Foto (Enlace público o temporal)</label>
+              <input type="url" id="photo-url-input" name="photoUrl" data-i18n-placeholder="placeholder_photo_url" placeholder="https://example.com/foto.jpg">
             </div>
 
             <div class="form-group">
-              <label for="reporter-name-input">Nombre de quien Reporta *</label>
-              <input type="text" id="reporter-name-input" name="reporterName" required placeholder="Ej: Ana Pérez (Hermana)">
+              <label for="reporter-name-input" data-i18n="label_reporter_name">Nombre de quien Reporta *</label>
+              <input type="text" id="reporter-name-input" name="reporterName" required data-i18n-placeholder="placeholder_reporter_name" placeholder="Ej: Ana Pérez (Hermana)">
             </div>
 
             <div class="form-group">
-              <label for="reporter-contact-input">Contacto de quien Reporta (Tlf/Email) *</label>
-              <input type="text" id="reporter-contact-input" name="reporterContact" required placeholder="Ej: +58 412-555-0123">
+              <label for="reporter-contact-input" data-i18n="label_reporter_contact">Contacto de quien Reporta (Tlf/Email) *</label>
+              <input type="text" id="reporter-contact-input" name="reporterContact" required data-i18n-placeholder="placeholder_reporter_contact" placeholder="Ej: +58 412-555-0123">
             </div>
 
             <div class="form-group full-width">
-              <label for="medical-input">Condiciones Médicas / Observaciones</label>
-              <textarea id="medical-input" name="medicalCondition" placeholder="Ej: Requiere insulina diariamente, vestía camisa azul."></textarea>
+              <label for="medical-input" data-i18n="label_medical">Condiciones Médicas / Observaciones</label>
+              <textarea id="medical-input" name="medicalCondition" data-i18n-placeholder="placeholder_medical" placeholder="Ej: Requiere insulina diariamente, vestía camisa azul."></textarea>
             </div>
 
           </div>
 
           <div class="form-actions">
-            <button type="button" class="btn btn-secondary" id="btn-cancel-form">Cancelar</button>
-            <button type="submit" class="btn btn-primary">Enviar Reporte para Validación</button>
+            <button type="button" class="btn btn-secondary" id="btn-cancel-form" data-i18n="btn_cancel">Cancelar</button>
+            <button type="submit" class="btn btn-primary" data-i18n="btn_submit">Enviar Reporte para Validación</button>
           </div>
         </form>
       </div>

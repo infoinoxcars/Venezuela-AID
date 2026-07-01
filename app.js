@@ -10,22 +10,246 @@ const MAP_ZOOM = 13;
 let state = {
   reports: [],
   map: null,
+  tileLayer: null,
   markers: {},
   activeFilters: {
     search: '',
     status: 'All'
   },
   pinningMode: false,
-  tempPinMarker: null
+  tempPinMarker: null,
+  theme: localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+  lang: localStorage.getItem('lang') || 'es'
 };
+
+const translations = {
+  es: {
+    brand_title: "CRISIS-MAP LA GUAIRA",
+    brand_subtitle: "Sismo 2026",
+    btn_admin_portal: "Panel de Triage",
+    btn_open_form: "Reportar Persona",
+    search_placeholder: "Buscar por nombre o lugar...",
+    filter_all: "Todos",
+    filter_missing: "Desaparecidos",
+    filter_found: "Encontrados",
+    filter_hospitalized: "Hospitalizados",
+    filter_safe: "A Salvo",
+    filter_deceased: "Fallecidos",
+    map_instruction: "Selecciona un marcador para ver detalles de la persona.",
+    empty_state: "Cargando registros...",
+    empty_state_no_results: "No se encontraron reportes coincidentes.",
+    
+    // Modal Translation
+    modal_title: "Reportar Persona Desaparecida / Estatus",
+    label_full_name: "Nombre Completo de la Persona *",
+    placeholder_full_name: "Ej: Juan Carlos Pérez",
+    label_status: "Estado Actual *",
+    status_missing: "Desaparecido",
+    status_found: "Encontrado (Requiere Triage)",
+    status_hospitalized: "Hospitalizado",
+    status_safe: "Sano y Salvo",
+    status_deceased: "Fallecido",
+    label_gps: "Coordenadas GPS *",
+    btn_pick_location: "Ubicar en el Mapa",
+    btn_pick_location_active: "Haz clic en el mapa para colocar el pin...",
+    btn_pick_location_done: "Pin Ubicado ✓ Reubicar Coordenadas",
+    label_loc_desc: "Último Lugar Visto (Descripción detallada) *",
+    placeholder_loc_desc: "Ej: Cerca de la Plaza Bolívar, bajo escombros de farmacia o cuadra colindante.",
+    label_photo_url: "URL de la Foto (Enlace público o temporal)",
+    placeholder_photo_url: "https://example.com/foto.jpg",
+    label_reporter_name: "Nombre de quien Reporta *",
+    placeholder_reporter_name: "Ej: Ana Pérez (Hermana)",
+    label_reporter_contact: "Contacto de quien Reporta (Tlf/Email) *",
+    placeholder_reporter_contact: "Ej: +58 412-555-0123",
+    label_medical: "Condiciones Médicas / Observaciones",
+    placeholder_medical: "Ej: Requiere insulina diariamente, vestía camisa azul.",
+    btn_cancel: "Cancelar",
+    btn_submit: "Enviar Reporte para Validación",
+    
+    // Popup translations
+    popup_last_seen: "Último Lugar Visto:",
+    popup_needs: "Necesidades:",
+    popup_reported_by: "Reportado por:",
+    
+    // Card translations
+    card_by: "Por:",
+    
+    // Alerts
+    alert_missing_fields: "Por favor, complete todos los campos obligatorios y seleccione una coordenada en el mapa.",
+    alert_success: "¡Reporte enviado! Actualmente está en la cola de verificación. Un administrador del sistema lo revisará antes de que se publique en el mapa.",
+    
+    // Theme
+    toggle_theme_light: "Modo Claro",
+    toggle_theme_dark: "Modo Oscuro",
+    toggle_theme: "Cambiar tema"
+  },
+  en: {
+    brand_title: "CRISIS-MAP LA GUAIRA",
+    brand_subtitle: "Earthquake 2026",
+    btn_admin_portal: "Triage Panel",
+    btn_open_form: "Report Person",
+    search_placeholder: "Search by name or location...",
+    filter_all: "All",
+    filter_missing: "Missing",
+    filter_found: "Found",
+    filter_hospitalized: "Hospitalized",
+    filter_safe: "Safe",
+    filter_deceased: "Deceased",
+    map_instruction: "Select a marker to view person details.",
+    empty_state: "Loading records...",
+    empty_state_no_results: "No matching reports found.",
+    
+    // Modal Translation
+    modal_title: "Report Missing Person / Status",
+    label_full_name: "Full Name of Person *",
+    placeholder_full_name: "e.g. John Doe",
+    label_status: "Current Status *",
+    status_missing: "Missing",
+    status_found: "Found (Requires Triage)",
+    status_hospitalized: "Hospitalized",
+    status_safe: "Safe and Sound",
+    status_deceased: "Deceased",
+    label_gps: "GPS Coordinates *",
+    btn_pick_location: "Locate on Map",
+    btn_pick_location_active: "Click on the Map to Drop Pin...",
+    btn_pick_location_done: "Pin Picked ✓ Re-Pin Location",
+    label_loc_desc: "Last Seen Location (Detailed Description) *",
+    placeholder_loc_desc: "e.g. Near Plaza Bolivar, under drugstore debris or adjacent block.",
+    label_photo_url: "Photo URL (Public link or temporary)",
+    placeholder_photo_url: "https://example.com/foto.jpg",
+    label_reporter_name: "Reporter's Name *",
+    placeholder_reporter_name: "e.g. Ana Perez (Sister)",
+    label_reporter_contact: "Reporter's Contact (Phone/Email) *",
+    placeholder_reporter_contact: "e.g. +58 412-555-0123",
+    label_medical: "Medical Conditions / Notes",
+    placeholder_medical: "e.g. Needs insulin daily, was wearing a blue shirt.",
+    btn_cancel: "Cancel",
+    btn_submit: "Submit Report for Validation",
+    
+    // Popup translations
+    popup_last_seen: "Last Seen:",
+    popup_needs: "Needs:",
+    popup_reported_by: "Reported by:",
+    
+    // Card translations
+    card_by: "By:",
+    
+    // Alerts
+    alert_missing_fields: "Please fill out all required fields and pick a coordinate on the map.",
+    alert_success: "Report Submitted! It is currently in the verification queue. A system administrator will review it before it goes live on the public map.",
+    
+    // Theme
+    toggle_theme_light: "Light Mode",
+    toggle_theme_dark: "Dark Mode",
+    toggle_theme: "Toggle Theme"
+  }
+};
+
+function applyTheme(theme) {
+  state.theme = theme;
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('theme', theme);
+
+  const sunIcon = document.getElementById('theme-icon-sun');
+  const moonIcon = document.getElementById('theme-icon-moon');
+  const themeText = document.getElementById('theme-toggle-text');
+
+  if (theme === 'light') {
+    if (sunIcon) sunIcon.style.display = 'none';
+    if (moonIcon) moonIcon.style.display = 'inline-block';
+    if (themeText) themeText.textContent = state.lang === 'es' ? 'Modo Oscuro' : 'Dark Mode';
+  } else {
+    if (sunIcon) sunIcon.style.display = 'inline-block';
+    if (moonIcon) moonIcon.style.display = 'none';
+    if (themeText) themeText.textContent = state.lang === 'es' ? 'Modo Claro' : 'Light Mode';
+  }
+
+  updateMapTileLayer(theme);
+}
+
+function updateMapTileLayer(theme) {
+  if (!state.map) return;
+  if (state.tileLayer) {
+    state.map.removeLayer(state.tileLayer);
+  }
+  const tileUrl = theme === 'light' 
+    ? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+    
+  state.tileLayer = L.tileLayer(tileUrl, {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: 'abcd',
+    maxZoom: 20
+  }).addTo(state.map);
+}
+
+function applyLanguage(lang) {
+  state.lang = lang;
+  document.documentElement.lang = lang;
+  localStorage.setItem('lang', lang);
+
+  const langText = document.getElementById('lang-toggle-text');
+  if (langText) {
+    langText.textContent = lang === 'es' ? 'English' : 'Español';
+  }
+
+  const themeText = document.getElementById('theme-toggle-text');
+  if (themeText) {
+    if (state.theme === 'light') {
+      themeText.textContent = lang === 'es' ? 'Modo Oscuro' : 'Dark Mode';
+    } else {
+      themeText.textContent = lang === 'es' ? 'Modo Claro' : 'Light Mode';
+    }
+  }
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (translations[lang] && translations[lang][key]) {
+      if (key === 'btn_pick_location') {
+        const pickerBtn = document.getElementById('btn-pick-location');
+        const pickerText = document.getElementById('btn-pick-location-text');
+        if (pickerBtn && pickerText) {
+          if (pickerBtn.classList.contains('pinned')) {
+            pickerText.textContent = translations[lang].btn_pick_location_done;
+          } else if (state.pinningMode) {
+            pickerText.textContent = translations[lang].btn_pick_location_active;
+          } else {
+            pickerText.textContent = translations[lang].btn_pick_location;
+          }
+        }
+      } else {
+        el.textContent = translations[lang][key];
+      }
+    }
+  });
+
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const key = el.getAttribute('data-i18n-placeholder');
+    if (translations[lang] && translations[lang][key]) {
+      el.placeholder = translations[lang][key];
+    }
+  });
+
+  renderSidebar();
+  renderMapMarkers();
+}
+
+function getLocalizedStatusText(status) {
+  const statusKey = `status_${status.toLowerCase()}`;
+  const lang = state.lang || 'es';
+  if (translations[lang] && translations[lang][statusKey]) {
+    return translations[lang][statusKey];
+  }
+  return status;
+}
 
 // Initialize Application
 document.addEventListener('DOMContentLoaded', async () => {
   await initData();
   initMap();
+  applyTheme(state.theme);
+  applyLanguage(state.lang);
   initEventListeners();
-  renderSidebar();
-  renderMapMarkers();
 });
 
 // 1. Data Initialization & Storage Operations
@@ -71,13 +295,6 @@ function initMap() {
     position: 'bottomright'
   }).addTo(state.map);
 
-  // CartoDB Dark Matter Tile Layer (Modern dark theme tile set)
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: 'abcd',
-    maxZoom: 20
-  }).addTo(state.map);
-
   // Map click listener for interactive location pinning
   state.map.on('click', (e) => {
     if (state.pinningMode) {
@@ -102,6 +319,7 @@ function createCustomMarker(report) {
 
 // Populate Leaflet Map Markers
 function renderMapMarkers() {
+  if (!state.map) return;
   // Clear existing markers
   Object.values(state.markers).forEach(marker => state.map.removeLayer(marker));
   state.markers = {};
@@ -112,21 +330,24 @@ function renderMapMarkers() {
   activeReports.forEach(report => {
     const lat = report.lastSeenLocation.latitude;
     const lng = report.lastSeenLocation.longitude;
+    const t = translations[state.lang];
+    const statusText = getLocalizedStatusText(report.status);
+    const photoUrl = report.photoUrl;
 
     const popupContent = `
-      <div style="font-family: 'Outfit', sans-serif; min-width: 220px; color:#f8fafc; padding: 4px;">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-          <h4 style="margin: 0; font-size: 1.05rem; font-weight: 600;">${report.fullName}</h4>
-          <span class="status-badge ${report.status.toLowerCase()}" style="font-size: 0.65rem;">${report.status}</span>
+      <div class="map-popup-container">
+        <div class="map-popup-header">
+          <h4>${report.fullName}</h4>
+          <span class="status-badge ${report.status.toLowerCase()}">${statusText}</span>
         </div>
-        ${report.photoUrl ? `<img src="${report.photoUrl}" style="width: 100%; height: 110px; object-fit: cover; border-radius: 8px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.1);" alt="${report.fullName}">` : ''}
-        <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 6px;">
-          <strong>Last Seen:</strong> ${report.lastSeenLocation.description}
+        ${photoUrl ? `<img src="${photoUrl}" class="map-popup-image" alt="${report.fullName}">` : ''}
+        <div class="map-popup-field">
+          <strong>${t.popup_last_seen}</strong> ${report.lastSeenLocation.description}
         </div>
-        ${report.medicalCondition ? `<div style="font-size: 0.8rem; color: #fca5a5; margin-bottom: 6px; padding: 4px 6px; background: rgba(239, 68, 68, 0.1); border-radius: 4px;"><strong>Needs:</strong> ${report.medicalCondition}</div>` : ''}
-        <div style="font-size: 0.7rem; color: #64748b; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px; display: flex; justify-content: space-between;">
-          <span>Reported by: ${report.reportedBy.name.split(' ')[0]}</span>
-          <span>${formatDate(report.reportedAt)}</span>
+        ${report.medicalCondition ? `<div class="map-popup-medical"><strong>${t.popup_needs}</strong> ${report.medicalCondition}</div>` : ''}
+        <div class="map-popup-footer">
+          <span>${t.popup_reported_by} ${report.reportedBy.name.split(' ')[0]}</span>
+          <span>${formatDate(report.reportedAt, state.lang)}</span>
         </div>
       </div>
     `;
@@ -163,12 +384,13 @@ function renderSidebar() {
   
   // Only display approved records to the public
   const approvedReports = getFilteredReports().filter(r => r.triageStatus === 'Approved');
+  const t = translations[state.lang];
 
   if (approvedReports.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
         <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-        <p>No matching reports found.</p>
+        <p>${t.empty_state_no_results}</p>
       </div>
     `;
     return;
@@ -180,6 +402,7 @@ function renderSidebar() {
     card.dataset.id = report.id;
     
     const photoSrc = report.photoUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200';
+    const statusText = getLocalizedStatusText(report.status);
 
     card.innerHTML = `
       <img src="${photoSrc}" class="person-avatar" alt="${report.fullName}">
@@ -187,7 +410,7 @@ function renderSidebar() {
         <div>
           <div style="display: flex; justify-content: space-between; align-items: start;">
             <h3>${report.fullName}</h3>
-            <span class="status-badge ${report.status.toLowerCase()}">${report.status}</span>
+            <span class="status-badge ${report.status.toLowerCase()}">${statusText}</span>
           </div>
           <div class="location-desc">
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -195,8 +418,8 @@ function renderSidebar() {
           </div>
         </div>
         <div class="card-meta">
-          <span>By: ${report.reportedBy.name}</span>
-          <span>${formatDate(report.reportedAt)}</span>
+          <span>${t.card_by} ${report.reportedBy.name}</span>
+          <span>${formatDate(report.reportedAt, state.lang)}</span>
         </div>
       </div>
     `;
@@ -282,12 +505,33 @@ function initEventListeners() {
       submitReportForm(reportForm, closeForm);
     });
   }
+
+  // Theme Toggle Button
+  const themeToggleBtn = document.getElementById('btn-theme-toggle');
+  if (themeToggleBtn) {
+    themeToggleBtn.addEventListener('click', () => {
+      const nextTheme = state.theme === 'light' ? 'dark' : 'light';
+      applyTheme(nextTheme);
+    });
+  }
+
+  // Language Toggle Button
+  const langToggleBtn = document.getElementById('btn-lang-toggle');
+  if (langToggleBtn) {
+    langToggleBtn.addEventListener('click', () => {
+      const nextLang = state.lang === 'es' ? 'en' : 'es';
+      applyLanguage(nextLang);
+    });
+  }
 }
 
 // Handle Map Pin Selection workflow
 function enablePinningMode() {
   state.pinningMode = true;
-  document.getElementById('btn-pick-location').textContent = 'Click on the Map to Drop Pin...';
+  const pickerText = document.getElementById('btn-pick-location-text');
+  if (pickerText) {
+    pickerText.textContent = translations[state.lang].btn_pick_location_active;
+  }
   document.getElementById('btn-pick-location').classList.add('pinned');
   
   // Close modal temporarily to allow clean view of map
@@ -321,9 +565,13 @@ function setPinLocation(lat, lng) {
 function disablePinningMode() {
   state.pinningMode = false;
   const pickerBtn = document.getElementById('btn-pick-location');
+  const pickerText = document.getElementById('btn-pick-location-text');
+  
   if (pickerBtn) {
-    pickerBtn.textContent = 'Pin Picked ✓ Re-Pin Location';
     pickerBtn.classList.remove('pinned');
+  }
+  if (pickerText) {
+    pickerText.textContent = translations[state.lang].btn_pick_location_done;
   }
 
   // Return user focus to form modal
@@ -348,7 +596,7 @@ function submitReportForm(formElement, callback) {
 
   // Basic check validation
   if (!fullName || !status || isNaN(lat) || isNaN(lng) || !locationDesc || !reporterName || !reporterContact) {
-    alert('Please fill out all required fields and pick a coordinate on the map.');
+    alert(translations[state.lang].alert_missing_fields);
     return;
   }
 
@@ -374,7 +622,7 @@ function submitReportForm(formElement, callback) {
   state.reports.push(newReport);
   saveToLocalStorage();
   
-  alert('Report Submitted! It is currently in the verification queue. A system administrator will review it before it goes live on the public map.');
+  alert(translations[state.lang].alert_success);
   
   resetForm();
   callback();
@@ -386,9 +634,13 @@ function resetForm() {
   document.getElementById('lng-input').value = '';
   
   const pickerBtn = document.getElementById('btn-pick-location');
+  const pickerText = document.getElementById('btn-pick-location-text');
+  
   if (pickerBtn) {
-    pickerBtn.textContent = 'Pin Location on Map';
     pickerBtn.className = 'location-picker-indicator';
+  }
+  if (pickerText) {
+    pickerText.textContent = translations[state.lang].btn_pick_location;
   }
 
   if (state.tempPinMarker) {
@@ -398,9 +650,10 @@ function resetForm() {
 }
 
 // 5. Utility Formatting Helpers
-function formatDate(dateString) {
+function formatDate(dateString, lang = 'es') {
   const date = new Date(dateString);
-  return date.toLocaleDateString(undefined, { 
+  const locale = lang === 'es' ? 'es-VE' : 'en-US';
+  return date.toLocaleDateString(locale, { 
     month: 'short', 
     day: 'numeric', 
     hour: '2-digit', 
