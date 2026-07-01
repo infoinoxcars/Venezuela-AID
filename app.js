@@ -12,6 +12,7 @@ let state = {
   map: null,
   tileLayer: null,
   markers: {},
+  markerLayerGroup: null,
   activeFilters: {
     search: '',
     status: 'All'
@@ -291,8 +292,13 @@ function saveToLocalStorage() {
 // 2. Leaflet Map Construction
 function initMap() {
   state.map = L.map('map', {
-    zoomControl: false // Custom position zoom control
+    zoomControl: false, // Custom position zoom control
+    preferCanvas: true, // Renders vector layers on Canvas instead of DOM
+    wheelDebounceTime: 100, // Smooths out scroll-wheel zooming
+    zoomSnap: 0.5 // Allows fractional zoom levels for smoother scaling
   }).setView(MAP_CENTER, MAP_ZOOM);
+
+  state.markerLayerGroup = L.layerGroup().addTo(state.map);
 
   // Custom Zoom Control Position
   L.control.zoom({
@@ -324,8 +330,11 @@ function createCustomMarker(report) {
 // Populate Leaflet Map Markers
 function renderMapMarkers() {
   if (!state.map) return;
-  // Clear existing markers
-  Object.values(state.markers).forEach(marker => state.map.removeLayer(marker));
+  if (!state.markerLayerGroup) {
+    state.markerLayerGroup = L.layerGroup().addTo(state.map);
+  }
+  // Clear existing markers via batch operation on the layer group
+  state.markerLayerGroup.clearLayers();
   state.markers = {};
 
   // Filter for approved reports and current filter criteria
@@ -360,7 +369,7 @@ function renderMapMarkers() {
       icon: createCustomMarker(report)
     }).bindPopup(popupContent);
 
-    marker.addTo(state.map);
+    marker.addTo(state.markerLayerGroup);
     state.markers[report.id] = marker;
   });
 }
@@ -453,10 +462,14 @@ function initEventListeners() {
   // Search filter typing
   const searchInput = document.getElementById('search-box');
   if (searchInput) {
+    let searchTimeout;
     searchInput.addEventListener('input', (e) => {
       state.activeFilters.search = e.target.value;
-      renderSidebar();
-      renderMapMarkers();
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => {
+        renderSidebar();
+        renderMapMarkers();
+      }, 200);
     });
   }
 
