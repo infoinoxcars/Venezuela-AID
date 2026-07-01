@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CrisisMapReport",
+  "description": "A single missing person or status report for the Crisis-Map La Guaira project.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique identifier for the report (e.g., UUID or timestamp)."
+    },
+    "fullName": {
+      "type": "string",
+      "description": "Full name of the individual."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["Missing", "Found", "Safe", "Hospitalized", "Deceased"],
+      "description": "Current status of the individual."
+    },
+    "lastSeenLocation": {
+      "type": "object",
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90,
+          "description": "Latitude coordinate of last seen location."
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180,
+          "description": "Longitude coordinate of last seen location."
+        },
+        "description": {
+          "type": "string",
+          "description": "Textual description or landmark of where they were last seen."
+        }
+      },
+      "required": ["latitude", "longitude", "description"]
+    },
+    "photoUrl": {
+      "type": "string",
+      "description": "URL or base64-encoded string of the individual's photograph."
+    },
+    "reportedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when the report was created."
+    },
+    "reportedBy": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the person submitting the report."
+        },
+        "contact": {
+          "type": "string",
+          "description": "Phone number or email of the submitter for confirmation."
+        }
+      },
+      "required": ["name", "contact"]
+    },
+    "medicalCondition": {
+      "type": "string",
+      "description": "Notes about any known medical needs, injuries, or medications."
+    },
+    "triageStatus": {
+      "type": "string",
+      "enum": ["Pending", "Approved", "Rejected"],
+      "description": "Validation stage of the report in the admin queue."
+    }
+  },
+  "required": ["id", "fullName", "status", "lastSeenLocation", "reportedAt", "reportedBy", "triageStatus"]
+}

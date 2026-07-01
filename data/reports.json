@@ -1,0 +1,74 @@
+[
+  {
+    "id": "1",
+    "fullName": "Juan Carlos Pérez",
+    "status": "Missing",
+    "lastSeenLocation": {
+      "latitude": 10.6012,
+      "longitude": -66.9312,
+      "description": "Near Plaza Bolívar, La Guaira (under collapsing structure)"
+    },
+    "photoUrl": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200",
+    "reportedAt": "2026-06-30T14:32:00Z",
+    "reportedBy": {
+      "name": "Ana Pérez (Sister)",
+      "contact": "+58 412-555-0123"
+    },
+    "medicalCondition": "Requires daily insulin. Had minor scrapes on arm when last seen.",
+    "triageStatus": "Approved"
+  },
+  {
+    "id": "2",
+    "fullName": "Maria Valentina Gomez",
+    "status": "Found",
+    "lastSeenLocation": {
+      "latitude": 10.5985,
+      "longitude": -66.9284,
+      "description": "Evacuated to Hospital San José, La Guaira"
+    },
+    "photoUrl": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=200",
+    "reportedAt": "2026-06-30T15:10:00Z",
+    "reportedBy": {
+      "name": "Carlos Gomez (Father)",
+      "contact": "+58 424-555-0987"
+    },
+    "medicalCondition": "Dehydrated but otherwise stable and responsive.",
+    "triageStatus": "Approved"
+  },
+  {
+    "id": "3",
+    "fullName": "Diego Alejandro Lopez",
+    "status": "Missing",
+    "lastSeenLocation": {
+      "latitude": 10.6120,
+      "longitude": -66.8850,
+      "description": "Walking near Macuto Beach area after the shaking stopped"
+    },
+    "photoUrl": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=200",
+    "reportedAt": "2026-07-01T01:15:00Z",
+    "reportedBy": {
+      "name": "Sofia Lopez (Wife)",
+      "contact": "+58 414-555-4433"
+    },
+    "medicalCondition": "No pre-existing conditions. Wearing a blue t-shirt and grey shorts.",
+    "triageStatus": "Pending"
+  },
+  {
+    "id": "4",
+    "fullName": "Elena Rostova",
+    "status": "Hospitalized",
+    "lastSeenLocation": {
+      "latitude": 10.5950,
+      "longitude": -66.9350,
+      "description": "La Guaira General Clinic"
+    },
+    "photoUrl": "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=200",
+    "reportedAt": "2026-07-01T01:45:00Z",
+    "reportedBy": {
+      "name": "Dr. Luis Ramirez",
+      "contact": "lramirez@guairaclinic.ve"
+    },
+    "medicalCondition": "Recovering from concussion. Stable condition.",
+    "triageStatus": "Approved"
+  }
+]
