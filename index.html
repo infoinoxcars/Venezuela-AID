@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Plataforma de búsqueda y localización de personas desaparecidas tras el sismo en La Guaira, Venezuela. Colaboración ciudadana y alerta de crisis.">
-  <title>Alerta La Guaira - Localizador de Personas</title>
+  <meta name="description" content="Plataforma de búsqueda y localización de personas desaparecidas en Venezuela. Colaboración ciudadana y alerta de crisis.">
+  <title>Alertave - Localizador de Personas</title>
   
   <!-- Leaflet Mapping CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
@@ -26,7 +26,7 @@
   <header class="app-header">
     <div class="brand-section">
       <div class="pulse-red" aria-hidden="true"></div>
-      <h1 data-i18n="brand_title">ALERTA LA GUAIRA</h1>
+      <h1 data-i18n="brand_title">ALERTAVE</h1>
       <span data-i18n="brand_subtitle">Sismo 2026</span>
     </div>
     <nav class="nav-links" aria-label="Navegación principal">
@@ -61,17 +61,37 @@
     <!-- Sidebar Controls & Registry List -->
     <section class="sidebar" aria-label="Búsqueda e Información">
       <div class="sidebar-header">
+        <!-- Sidebar Navigation Tabs -->
+        <div class="sidebar-tabs" role="tablist">
+          <button class="sidebar-tab active" data-tab="people" role="tab" aria-selected="true" data-i18n="tab_people">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            <span>Personas</span>
+          </button>
+          <button class="sidebar-tab" data-tab="facilities" role="tab" aria-selected="false" data-i18n="tab_facilities">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><path d="M3 21h18"></path><path d="M9 8h1"></path><path d="M9 12h1"></path><path d="M9 16h1"></path><path d="M14 8h1"></path><path d="M14 12h1"></path><path d="M14 16h1"></path><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"></path></svg>
+            <span>Edificios y Centros</span>
+          </button>
+        </div>
         <div class="search-container">
           <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           <input type="text" id="search-box" class="search-input" data-i18n-placeholder="search_placeholder" placeholder="Buscar por nombre o lugar..." aria-label="Buscar personas desaparecidas">
         </div>
-        <div class="filter-pills" role="group" aria-label="Filtrar por estado">
+        <div class="filter-pills" id="people-filters" role="group" aria-label="Filtrar por estado">
           <button class="filter-pill active" data-status="All" data-i18n="filter_all">Todos</button>
           <button class="filter-pill" data-status="Missing" data-i18n="filter_missing">Desaparecidos</button>
           <button class="filter-pill" data-status="Found" data-i18n="filter_found">Encontrados</button>
           <button class="filter-pill" data-status="Hospitalized" data-i18n="filter_hospitalized">Hospitalizados</button>
           <button class="filter-pill" data-status="Safe" data-i18n="filter_safe">A Salvo</button>
           <button class="filter-pill" data-status="Deceased" data-i18n="filter_deceased">Fallecidos</button>
+        </div>
+        <div class="filter-pills" id="facility-filters" role="group" aria-label="Filtrar por tipo de edificio" style="display: none;">
+          <button class="filter-pill active" data-facility-type="All" data-i18n="filter_fac_all">Todos</button>
+          <button class="filter-pill" data-facility-type="Hospital" data-i18n="filter_fac_hospital">Hospitales 🏥</button>
+          <button class="filter-pill" data-facility-type="Fast Clinic" data-i18n="filter_fac_fast_clinic">Clínicas Rápidas / CDIs ⚕️</button>
+          <button class="filter-pill" data-facility-type="Triage Clinic" data-i18n="filter_fac_triage_clinic">Puestos Triage / Campaña 🚨</button>
+          <button class="filter-pill" data-facility-type="Clinic" data-i18n="filter_fac_clinic">Clínicas ⚕️</button>
+          <button class="filter-pill" data-facility-type="Morgue" data-i18n="filter_fac_morgue">Morgues ⛪</button>
+          <button class="filter-pill" data-facility-type="Shelter" data-i18n="filter_fac_shelter">Refugios ⛺</button>
         </div>
       </div>
       <div class="list-container" id="people-list">
@@ -101,13 +121,18 @@
         <button class="close-btn" id="btn-close-form" aria-label="Cerrar formulario">&times;</button>
       </div>
       <div class="modal-body">
-        <form id="report-intake-form">
+        <form id="reportForm" data-form-id="report-intake-form">
           <div class="form-grid">
             
             <!-- Person Information Group -->
-            <div class="form-group full-width">
-              <label for="name-input" data-i18n="label_full_name">Nombre Completo de la Persona *</label>
-              <input type="text" id="name-input" name="fullName" required data-i18n-placeholder="placeholder_full_name" placeholder="Ej: Juan Carlos Pérez">
+            <div class="form-group">
+              <label for="reportFullName" data-i18n="label_full_name">Nombre Completo de la Persona *</label>
+              <input type="text" id="reportFullName" name="fullName" required data-i18n-placeholder="placeholder_full_name" placeholder="Ej: Juan Carlos Pérez">
+            </div>
+
+            <div class="form-group">
+              <label for="reportCedula" data-i18n="label_cedula">Cédula de Identidad (Opcional)</label>
+              <input type="text" id="reportCedula" name="cedula" placeholder="e.g. V-12345678">
             </div>
 
             <div class="form-group">
@@ -118,6 +143,14 @@
                 <option value="Hospitalized" data-i18n="status_hospitalized">Hospitalizado / Hospitalized</option>
                 <option value="Safe" data-i18n="status_safe">Sano y Salvo / Safe</option>
                 <option value="Deceased" data-i18n="status_deceased">Fallecido / Deceased</option>
+              </select>
+            </div>
+
+            <div class="form-group full-width" id="facility-select-group">
+              <label for="facility-input" data-i18n="label_facility">Centro Médico / Refugio / Edificio (Opcional)</label>
+              <select id="facility-input" name="facilityId">
+                <option value="" data-i18n="option_no_facility">-- Ninguno / Especificar en descripción --</option>
+                <!-- Dynamically populated by app.js -->
               </select>
             </div>
 
@@ -159,6 +192,18 @@
 
           </div>
 
+          <!-- Interactive Real-time Warning Container for Deduplication -->
+          <div id="duplicateWarningCard" class="duplicate-warning-card" style="display: none;">
+            <div class="duplicate-warning-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="warning-icon"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              <h4>Posible duplicado detectado / Possible Duplicate Detected</h4>
+            </div>
+            <div id="duplicateWarningContent" class="duplicate-warning-content"></div>
+            <button type="button" id="btnSwitchToUpdate" class="btn-warning-switch">
+              ⚠️ Possible duplicate! Click here to add a sighting/update to this profile instead of creating a new card.
+            </button>
+          </div>
+
           <div class="form-actions">
             <button type="button" class="btn btn-secondary" id="btn-cancel-form" data-i18n="btn_cancel">Cancelar</button>
             <button type="submit" class="btn btn-primary" data-i18n="btn_submit">Enviar Reporte para Validación</button>
@@ -168,8 +213,91 @@
     </div>
   </div>
 
+  <!-- Report Details Modal Dialog (v2.0) -->
+  <div class="modal-overlay" id="report-details-modal" role="dialog" aria-modal="true" aria-labelledby="details-modal-title" style="display: none;">
+    <div class="modal-card details-card-wide">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <h2 id="details-modal-title">Detalles de Reporte / Report Details</h2>
+          <div id="details-v2-badge" class="v2-badge-container">
+            <span class="v2-badge pending">🟡 Pending Community Review</span>
+          </div>
+        </div>
+        <button class="close-btn" id="btn-close-details" aria-label="Cerrar detalles">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="details-layout-grid">
+          <div class="details-main-info" id="details-main-info-content">
+            <!-- Dynamically populated profile details -->
+          </div>
+          <div class="details-timeline-section">
+            <div class="voting-action-buttons" id="votingButtonsContainer">
+              <button type="button" class="btn-vote btn-confirm" id="btnVoteConfirm" title="Confirm (+1)">
+                👍 <span>Confirm (+1)</span> <strong id="scoreConfirmCount" class="vote-count">(0)</strong>
+              </button>
+              <button type="button" class="btn-vote btn-flag" id="btnVoteFlag" title="Flag (-1)">
+                ⚠️ <span>Flag (-1)</span> <strong id="scoreFlagCount" class="vote-count">(0)</strong>
+              </button>
+              <button type="button" class="btn-vote btn-add-sighting" id="btnAddSightingBtn" title="Add Sighting / Status Update">
+                ➕ <span>Add Sighting / Status Update</span>
+              </button>
+              <button type="button" class="btn-vote btn-suggest-merge" id="btnSuggestMerge" title="Suggest Merge">
+                🔀 <span>Suggest Merge</span>
+              </button>
+            </div>
+            
+            <hr class="divider-glass">
+            
+            <h3 class="timeline-title">Línea de Tiempo de Actividad / Activity Timeline</h3>
+            <div class="vertical-timeline-feed" id="timelineContainer">
+              <!-- Chronological timeline items rendered by app.js -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Sighting / Status Update Modal Dialog (v2.0) -->
+  <div class="modal-overlay" id="sighting-modal" role="dialog" aria-modal="true" aria-labelledby="sighting-modal-title" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="sighting-modal-title">➕ Agregar Avistamiento / Status Update</h2>
+        <button class="close-btn" id="btn-close-sighting" aria-label="Cerrar modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="sighting-target-info" class="sighting-target-banner"></div>
+        <form id="sighting-form">
+          <input type="hidden" id="sighting-report-id" name="reportId">
+          <div class="form-group">
+            <label for="sighting-type-input">Tipo de Actualización / Update Type</label>
+            <select id="sighting-type-input" name="sightingType">
+              <option value="sighting">Avistamiento / Sighting 👁️</option>
+              <option value="status_update">Actualización de Estado / Status Update 📋</option>
+              <option value="location_update">Nueva Ubicación / Location Update 📍</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sighting-content-input">Descripción del Avistamiento o Estado *</label>
+            <textarea id="sighting-content-input" name="sightingContent" required rows="4" placeholder="Ej: Visto hoy a las 2pm cerca de la Clínica San José, en buen estado. / e.g. Seen today at 2pm near San Jose Clinic, safe and well."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="sighting-reporter-input">Tu Nombre o Contacto (Opcional)</label>
+            <input type="text" id="sighting-reporter-input" name="sightingReporter" placeholder="Ej: Carlos M. (+58 412...)">
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btn-cancel-sighting">Cancelar</button>
+            <button type="submit" class="btn btn-primary">➕ Guardar Actualización / Save Update</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Leaflet Mapping JS & App Logic -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- Supabase JS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="app.js"></script>
 </body>

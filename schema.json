@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "CrisisMapReport",
-  "description": "A single missing person or status report for the Alerta La Guaira project.",
+  "version": "2.0",
+  "description": "A single missing person or status report for the Alertave project (v2.0).",
   "type": "object",
   "properties": {
     "id": {
@@ -12,9 +13,13 @@
       "type": "string",
       "description": "Full name of the individual."
     },
+    "cedula": {
+      "type": "string",
+      "description": "Venezuelan identity card number, e.g. V-12345678 or E-12345678"
+    },
     "status": {
       "type": "string",
-      "enum": ["Missing", "Found", "Safe", "Hospitalized", "Deceased"],
+      "enum": ["Missing", "Found", "Safe", "Hospitalized", "Detained", "Released", "Deceased"],
       "description": "Current status of the individual."
     },
     "lastSeenLocation": {
@@ -66,11 +71,87 @@
       "type": "string",
       "description": "Notes about any known medical needs, injuries, or medications."
     },
+    "verificationScore": {
+      "type": "number",
+      "default": 1,
+      "description": "Community consensus verification score."
+    },
+    "upvotes": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of upvotes received from community."
+    },
+    "flags": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of flags received from community."
+    },
+    "timeline": {
+      "type": "array",
+      "description": "Chronological log of sightings, status updates, and community corroborations.",
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier for the timeline event."
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp when the event occurred or was reported."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["sighting", "status_change", "corroboration"],
+            "description": "Type of timeline event."
+          },
+          "content": {
+            "type": "string",
+            "description": "Details or description of the event."
+          },
+          "photoUrl": {
+            "type": "string",
+            "description": "Optional photo URL supporting the event."
+          },
+          "authorToken": {
+            "type": "string",
+            "description": "Anonymous browser token of the submitter."
+          },
+          "upvotes": {
+            "type": "number",
+            "default": 0,
+            "description": "Number of upvotes for this event."
+          },
+          "flags": {
+            "type": "number",
+            "default": 0,
+            "description": "Number of flags for this event."
+          }
+        },
+        "required": ["id", "timestamp", "type", "content"]
+      }
+    },
+    "mergedIntoId": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "ID of the target profile if this card was merged into another as a duplicate"
+    },
+    "potentialDuplicates": {
+      "type": "array",
+      "default": [],
+      "description": "List of IDs of suspected duplicate cards.",
+      "items": {
+        "type": "string"
+      }
+    },
     "triageStatus": {
       "type": "string",
-      "enum": ["Pending", "Approved", "Rejected"],
-      "description": "Validation stage of the report in the admin queue."
+      "enum": ["Pending", "Approved", "Rejected", "Public"],
+      "default": "Public",
+      "description": "Legacy validation stage of the report in the admin queue (default 'Public')."
     }
   },
-  "required": ["id", "fullName", "status", "lastSeenLocation", "reportedAt", "reportedBy", "triageStatus"]
+  "required": ["id", "fullName", "status", "lastSeenLocation", "reportedAt", "reportedBy"]
 }

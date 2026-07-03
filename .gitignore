@@ -1,0 +1,13 @@
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Scraper state and large data harvests
+# Notice: In v2.0, live data resides in Supabase cloud DB.
+# Local reports.json is only a temporary staging file for scraper and seeder.
+data/reports.json
+data/.scraper_state.json
+
+# Logs and npm debug files
+*.log
+npm-debug.log*

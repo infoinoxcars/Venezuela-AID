@@ -1,4 +1,4 @@
-// Alerta La Guaira - Core Application Logic
+// Alertave - Core Application Logic
 
 // Constants from Config
 const LOCAL_STORAGE_KEY = APP_CONFIG.localStorageKey;
@@ -6,16 +6,72 @@ const SEED_DATA_PATH = APP_CONFIG.seedDataPath;
 const MAP_CENTER = APP_CONFIG.mapCenter;
 const MAP_ZOOM = APP_CONFIG.mapZoom;
 
+// Supabase Client Initialization
+let supabaseClient = null;
+if (typeof APP_CONFIG !== 'undefined' && APP_CONFIG.supabase && APP_CONFIG.supabase.enabled && window.supabase && APP_CONFIG.supabase.url && APP_CONFIG.supabase.anonKey) {
+  try {
+    const { createClient } = window.supabase;
+    supabaseClient = createClient(APP_CONFIG.supabase.url, APP_CONFIG.supabase.anonKey);
+  } catch (err) {
+    console.error("Failed to initialize Supabase client:", err);
+  }
+}
+
+// Helper: Convert Postgres snake_case row to JS camelCase object
+function dbToJs(row) {
+  return {
+    id: row.id || String(Date.now()),
+    fullName: row.full_name || '',
+    cedula: row.cedula || null,
+    status: row.status || 'Missing',
+    lastSeenLocation: row.last_seen_location || { latitude: 0, longitude: 0, description: '' },
+    photoUrl: row.photo_url || null,
+    reportedAt: row.reported_at || new Date().toISOString(),
+    reportedBy: row.reported_by || { name: 'Anonymous / Anónimo', contact: '' },
+    medicalCondition: row.medical_condition || null,
+    triageStatus: row.triage_status || 'Pending',
+    potentialDuplicates: row.potential_duplicates || row.potentialDuplicates || [],
+    verificationScore: row.verification_score !== undefined ? row.verification_score : (row.verificationScore || 0),
+    upvotes: row.upvotes || 0,
+    flags: row.flags || 0,
+    timeline: row.timeline || []
+  };
+}
+
+// Helper: Convert JS camelCase object to Postgres snake_case row
+function jsToDb(obj) {
+  return {
+    id: obj.id,
+    full_name: obj.fullName,
+    cedula: obj.cedula || null,
+    status: obj.status,
+    last_seen_location: obj.lastSeenLocation,
+    photo_url: obj.photoUrl || null,
+    reported_at: obj.reportedAt,
+    reported_by: obj.reportedBy,
+    medical_condition: obj.medicalCondition || null,
+    triage_status: obj.triageStatus,
+    potential_duplicates: obj.potentialDuplicates || [],
+    verification_score: obj.verificationScore || 0,
+    upvotes: obj.upvotes || 0,
+    flags: obj.flags || 0,
+    timeline: obj.timeline || []
+  };
+}
+
 // App State
 let state = {
   reports: [],
+  facilities: [],
+  activeTab: 'people',
   map: null,
   tileLayer: null,
   markers: {},
   markerLayerGroup: null,
   activeFilters: {
     search: '',
-    status: 'All'
+    status: 'All',
+    facilityType: 'All'
   },
   pinningMode: false,
   tempPinMarker: null,
@@ -23,9 +79,12 @@ let state = {
   lang: localStorage.getItem('lang') || 'es'
 };
 
+let reportsData = state.reports;
+window.reportsData = state.reports;
+
 const translations = {
   es: {
-    brand_title: `${APP_CONFIG.appNameBase.toUpperCase()} ${APP_CONFIG.region.toUpperCase()}`,
+    brand_title: `${APP_CONFIG.appNameBase.toUpperCase()}`,
     brand_subtitle: APP_CONFIG.eventDetails.es,
     btn_admin_portal: "Panel de Triage",
     btn_open_form: "Reportar Persona",
@@ -39,6 +98,27 @@ const translations = {
     map_instruction: "Selecciona un marcador para ver detalles de la persona.",
     empty_state: "Cargando registros...",
     empty_state_no_results: "No se encontraron reportes coincidentes.",
+    
+    // Facilities & Tabs
+    tab_people: "Personas",
+    tab_facilities: "Edificios y Centros",
+    filter_fac_all: "Todos",
+    filter_fac_hospital: "Hospitales 🏥",
+    filter_fac_fast_clinic: "Clínicas Rápidas / CDIs ⚕️",
+    filter_fac_triage_clinic: "Puestos Triage / Campaña 🚨",
+    filter_fac_clinic: "Clínicas ⚕️",
+    filter_fac_morgue: "Morgues ⛪",
+    filter_fac_shelter: "Refugios ⛺",
+    label_facility: "Centro Médico / Refugio / Edificio (Opcional)",
+    option_no_facility: "-- Ninguno / Especificar en descripción --",
+    fac_roster_btn: "Ver Personas Registradas aquí",
+    fac_empty: "No se encontraron edificios o centros coincidentes.",
+    fac_type_hospital: "Hospital",
+    fac_type_fast_clinic: "Clínica Rápida / CDI",
+    fac_type_triage_clinic: "Puesto Triage / Campaña",
+    fac_type_clinic: "Clínica",
+    fac_type_morgue: "Morgue",
+    fac_type_shelter: "Refugio",
     
     // Modal Translation
     modal_title: "Reportar Persona Desaparecida / Estatus",
@@ -78,6 +158,7 @@ const translations = {
     // Alerts
     alert_missing_fields: "Por favor, complete todos los campos obligatorios y seleccione una coordenada en el mapa.",
     alert_success: "¡Reporte enviado! Actualmente está en la cola de verificación. Un administrador del sistema lo revisará antes de que se publique en el mapa.",
+    alert_cloud_error: "Aviso de red: No se pudo enviar a la nube. Se guardará localmente. Detalle: ",
     
     // Theme
     toggle_theme_light: "Modo Claro",
@@ -85,7 +166,7 @@ const translations = {
     toggle_theme: "Cambiar tema"
   },
   en: {
-    brand_title: `${APP_CONFIG.appNameBase.toUpperCase()} ${APP_CONFIG.region.toUpperCase()}`,
+    brand_title: `${APP_CONFIG.appNameBase.toUpperCase()}`,
     brand_subtitle: APP_CONFIG.eventDetails.en,
     btn_admin_portal: "Triage Panel",
     btn_open_form: "Report Person",
@@ -99,6 +180,27 @@ const translations = {
     map_instruction: "Select a marker to view person details.",
     empty_state: "Loading records...",
     empty_state_no_results: "No matching reports found.",
+    
+    // Facilities & Tabs
+    tab_people: "People",
+    tab_facilities: "Facilities & Buildings",
+    filter_fac_all: "All",
+    filter_fac_hospital: "Hospitals 🏥",
+    filter_fac_fast_clinic: "Fast Clinics / CDIs ⚕️",
+    filter_fac_triage_clinic: "Triage / Field Clinics 🚨",
+    filter_fac_clinic: "Clinics ⚕️",
+    filter_fac_morgue: "Morgues ⛪",
+    filter_fac_shelter: "Shelters ⛺",
+    label_facility: "Medical Center / Shelter / Building (Optional)",
+    option_no_facility: "-- None / Specify in description --",
+    fac_roster_btn: "View People Registered Here",
+    fac_empty: "No matching facilities or centers found.",
+    fac_type_hospital: "Hospital",
+    fac_type_fast_clinic: "Fast Clinic / CDI",
+    fac_type_triage_clinic: "Triage / Field Clinic",
+    fac_type_clinic: "Clinic",
+    fac_type_morgue: "Morgue",
+    fac_type_shelter: "Shelter",
     
     // Modal Translation
     modal_title: "Report Missing Person / Status",
@@ -138,6 +240,7 @@ const translations = {
     // Alerts
     alert_missing_fields: "Please fill out all required fields and pick a coordinate on the map.",
     alert_success: "Report Submitted! It is currently in the verification queue. A system administrator will review it before it goes live on the public map.",
+    alert_cloud_error: "Network notice: Could not send to cloud. Saving locally. Detail: ",
     
     // Theme
     toggle_theme_light: "Light Mode",
@@ -189,7 +292,7 @@ function applyLanguage(lang) {
   document.documentElement.lang = lang;
   localStorage.setItem('lang', lang);
 
-  const baseTitle = `${APP_CONFIG.appNameBase} ${APP_CONFIG.region}`;
+  const baseTitle = `${APP_CONFIG.appNameBase}`;
   const suffix = lang === 'es' ? 'Localizador de Personas' : 'Missing Persons Locator';
   document.title = `${baseTitle} - ${suffix}`;
 
@@ -235,6 +338,11 @@ function applyLanguage(lang) {
     }
   });
 
+  const facOpt = document.querySelector('#facility-input option[value=""]');
+  if (facOpt && translations[lang] && translations[lang].option_no_facility) {
+    facOpt.textContent = translations[lang].option_no_facility;
+  }
+
   renderSidebar();
   renderMapMarkers();
 }
@@ -259,10 +367,35 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // 1. Data Initialization & Storage Operations
 async function initData() {
+  await fetchFacilities();
+
+  // If Supabase is active, fetch approved reports directly from the cloud
+  if (supabaseClient) {
+    try {
+      const { data, error } = await supabaseClient
+        .from('reports')
+        .select('*')
+        .eq('triage_status', 'Approved')
+        .order('reported_at', { ascending: false });
+        
+      if (error) {
+        console.error("Supabase fetch error, falling back to local/seed:", error);
+      } else if (data) {
+        state.reports = data.map(dbToJs);
+        // Sync to local storage for offline resilience
+        saveToLocalStorage();
+        return;
+      }
+    } catch (err) {
+      console.error("Supabase connection error, falling back:", err);
+    }
+  }
+
   const localData = localStorage.getItem(LOCAL_STORAGE_KEY);
   if (localData) {
     try {
       state.reports = JSON.parse(localData);
+      syncReportsData();
       return;
     } catch (e) {
       console.error('Failed to parse local storage reports, resetting...', e);
@@ -283,11 +416,455 @@ async function initData() {
     console.error('Network error fetching seed data:', err);
     state.reports = [];
   }
+  syncReportsData();
+}
+
+async function fetchFacilities() {
+  try {
+    const res = await fetch('data/facilities.json');
+    if (res.ok) {
+      state.facilities = await res.json();
+      populateFacilitySelect();
+    }
+  } catch (err) {
+    console.error("Failed to load facilities:", err);
+    state.facilities = [];
+  }
+}
+
+function populateFacilitySelect() {
+  const select = document.getElementById('facility-input');
+  if (!select) return;
+  
+  const firstOption = select.querySelector('option[value=""]');
+  select.innerHTML = '';
+  if (firstOption) select.appendChild(firstOption);
+  
+  state.facilities.forEach(fac => {
+    const opt = document.createElement('option');
+    opt.value = fac.id;
+    opt.textContent = `${fac.name} (${fac.type})`;
+    select.appendChild(opt);
+  });
+}
+
+function syncReportsData() {
+  reportsData = state.reports;
+  window.reportsData = state.reports;
 }
 
 function saveToLocalStorage() {
+  syncReportsData();
   localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state.reports));
 }
+
+// ==========================================
+// ALERTAVE v2.0 DEDUPLICATION & VOTING
+// ==========================================
+
+function normalizeString(str) {
+  if (!str) return '';
+  return str
+    .toString()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+window.normalizeString = normalizeString;
+
+function calculateSimilarity(str1, str2) {
+  const s1 = normalizeString(str1);
+  const s2 = normalizeString(str2);
+  if (!s1 && !s2) return 100;
+  if (!s1 || !s2) return 0;
+  if (s1 === s2) return 100;
+
+  const len1 = s1.length;
+  const len2 = s2.length;
+  const matrix = [];
+
+  for (let i = 0; i <= len1; i++) {
+    matrix[i] = [i];
+  }
+  for (let j = 0; j <= len2; j++) {
+    matrix[0][j] = j;
+  }
+
+  for (let i = 1; i <= len1; i++) {
+    for (let j = 1; j <= len2; j++) {
+      const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
+      matrix[i][j] = Math.min(
+        matrix[i - 1][j] + 1,
+        matrix[i][j - 1] + 1,
+        matrix[i - 1][j - 1] + cost
+      );
+    }
+  }
+
+  const distance = matrix[len1][len2];
+  const maxLen = Math.max(len1, len2);
+  const similarity = ((maxLen - distance) / maxLen) * 100;
+  return Math.round(similarity * 100) / 100;
+}
+window.calculateSimilarity = calculateSimilarity;
+
+function getOrGenerateUserToken() {
+  let token = localStorage.getItem('alertave_user_token');
+  if (!token) {
+    token = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+      const r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+    localStorage.setItem('alertave_user_token', token);
+  }
+  return token;
+}
+window.getOrGenerateUserToken = getOrGenerateUserToken;
+
+const VOTES_STORAGE_KEY = LOCAL_STORAGE_KEY + '_votes';
+
+function getUserVotes() {
+  const votesJson = localStorage.getItem(VOTES_STORAGE_KEY);
+  if (votesJson) {
+    try {
+      return JSON.parse(votesJson);
+    } catch (e) {
+      console.error("Error parsing user votes", e);
+    }
+  }
+  return {};
+}
+
+function saveUserVotes(votes) {
+  localStorage.setItem(VOTES_STORAGE_KEY, JSON.stringify(votes));
+}
+
+function hasUserVoted(reportId) {
+  const votes = getUserVotes();
+  return !!votes[reportId];
+}
+window.hasUserVoted = hasUserVoted;
+
+function getVerificationBadgeHtml(report) {
+  const score = report.verificationScore || 0;
+  if (score >= 3) {
+    const text = state.lang === 'es' ? `🟢 Verificado por la Comunidad (+${score})` : `🟢 Community Verified (+${score})`;
+    return `<span class="v2-badge verified">${text}</span>`;
+  } else if (score <= -3) {
+    const text = state.lang === 'es' ? `🔴 Marcado / Flagged (${score})` : `🔴 Flagged (${score})`;
+    return `<span class="v2-badge flagged">${text}</span>`;
+  } else {
+    const text = state.lang === 'es' ? `🟡 Pendiente de Revisión Comunitaria (${score > 0 ? '+' + score : score})` : `🟡 Pending Community Review (${score > 0 ? '+' + score : score})`;
+    return `<span class="v2-badge pending">${text}</span>`;
+  }
+}
+window.getVerificationBadgeHtml = getVerificationBadgeHtml;
+
+async function handleVoteClick(event, reportId, voteType) {
+  if (event) event.stopPropagation();
+  
+  if (hasUserVoted(reportId)) {
+    alert(state.lang === 'es' ? "Ya has votado en este reporte desde este navegador." : "You have already voted on this report from this browser.");
+    return;
+  }
+  
+  const report = reportsData.find(r => r.id === reportId);
+  if (!report) return;
+  
+  report.verificationScore = report.verificationScore || 0;
+  report.upvotes = report.upvotes || 0;
+  report.flags = report.flags || 0;
+  
+  if (voteType === 'confirm') {
+    report.upvotes += 1;
+    report.verificationScore += 1;
+  } else if (voteType === 'flag') {
+    report.flags += 1;
+    report.verificationScore -= 1;
+  }
+  
+  const votes = getUserVotes();
+  votes[reportId] = voteType;
+  saveUserVotes(votes);
+  
+  report.timeline = report.timeline || [];
+  report.timeline.push({
+    id: 'vote_' + Date.now(),
+    timestamp: new Date().toISOString(),
+    type: 'status_update',
+    content: voteType === 'confirm' ? `👍 Voto de confirmación (+1) registrado por miembro de la comunidad.` : `⚠️ Alerta/Bandera (-1) registrada para revisión comunitaria.`,
+    authorToken: getOrGenerateUserToken(),
+    reporter: 'Miembro de la Comunidad / Community Member'
+  });
+  
+  if (supabaseClient) {
+    try {
+      await supabaseClient.rpc('vote_on_report', {
+        report_id: reportId,
+        vote_type: voteType,
+        user_token: getOrGenerateUserToken()
+      });
+    } catch (err) {
+      console.error("Supabase RPC vote_on_report error:", err);
+    }
+  }
+  
+  saveToLocalStorage();
+  
+  renderMapMarkers();
+  renderSidebar();
+  
+  const detailsModal = document.getElementById('report-details-modal');
+  if (detailsModal && detailsModal.style.display !== 'none') {
+    openReportDetailsModal(reportId);
+  } else {
+    const marker = state.markers[reportId];
+    if (marker && marker.isPopupOpen && marker.isPopupOpen()) {
+      marker.openPopup();
+    }
+  }
+}
+window.handleVoteClick = handleVoteClick;
+
+function renderTimelineFeed(report, container) {
+  container.innerHTML = '';
+  const timeline = report.timeline || [];
+  
+  if (timeline.length === 0) {
+    timeline.push({
+      id: 'init_' + report.id,
+      timestamp: report.reportedAt || new Date().toISOString(),
+      type: 'created',
+      content: `Reporte inicial registrado por ${report.reportedBy ? report.reportedBy.name : 'Anónimo'}. Estado: ${getLocalizedStatusText(report.status)}. ${report.lastSeenLocation.description}`,
+      authorToken: 'system',
+      reporter: report.reportedBy ? report.reportedBy.name : 'Anónimo'
+    });
+  }
+  
+  const sorted = [...timeline].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  
+  sorted.forEach(item => {
+    const itemEl = document.createElement('div');
+    itemEl.className = `timeline-item ${item.type || 'sighting'}`;
+    
+    let typeLabel = 'Actualización / Update';
+    let dotClass = 'sighting';
+    if (item.type === 'created') {
+      typeLabel = 'Registro Inicial / Initial Report 📍';
+      dotClass = 'created';
+    } else if (item.type === 'sighting') {
+      typeLabel = 'Avistamiento / Sighting 👁️';
+      dotClass = 'sighting';
+    } else if (item.type === 'status_update') {
+      typeLabel = 'Estado / Status 📋';
+      dotClass = 'status_update';
+    } else if (item.type === 'location_update') {
+      typeLabel = 'Nueva Ubicación / Location 📍';
+      dotClass = 'location_update';
+    } else if (item.type === 'merge_suggestion') {
+      typeLabel = 'Sugerencia de Fusión / Merge Suggestion 🔀';
+      dotClass = 'merge_suggestion';
+    }
+    
+    itemEl.innerHTML = `
+      <div class="timeline-dot ${dotClass}"></div>
+      <div class="timeline-content-card">
+        <div class="timeline-header">
+          <span class="timeline-type-label">${typeLabel}</span>
+          <span class="timeline-time">${formatDate(item.timestamp, state.lang)}</span>
+        </div>
+        <div class="timeline-body">${item.content}</div>
+        ${item.reporter ? `<div class="timeline-author">Por: ${item.reporter}</div>` : ''}
+      </div>
+    `;
+    container.appendChild(itemEl);
+  });
+}
+window.renderTimelineFeed = renderTimelineFeed;
+
+function openReportDetailsModal(reportId) {
+  const report = reportsData.find(r => r.id === reportId);
+  if (!report) return;
+  
+  const modal = document.getElementById('report-details-modal');
+  if (!modal) return;
+  
+  const titleEl = document.getElementById('details-modal-title');
+  const badgeContainer = document.getElementById('details-v2-badge');
+  const mainInfo = document.getElementById('details-main-info-content');
+  const timelineContainer = document.getElementById('timelineContainer');
+  
+  if (titleEl) titleEl.textContent = `${report.fullName} - ${getLocalizedStatusText(report.status)}`;
+  if (badgeContainer) badgeContainer.innerHTML = getVerificationBadgeHtml(report);
+  
+  const photoSrc = report.photoUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=400';
+  const statusText = getLocalizedStatusText(report.status);
+  
+  if (mainInfo) {
+    mainInfo.innerHTML = `
+      ${report.photoUrl ? `<img src="${photoSrc}" class="details-photo-preview" alt="${report.fullName}">` : ''}
+      <div class="details-field">
+        <strong>Nombre / Name:</strong> ${report.fullName} ${report.cedula ? `(Cédula: ${report.cedula})` : ''}
+      </div>
+      <div class="details-field">
+        <strong>Estado / Status:</strong> <span class="status-badge ${report.status.toLowerCase()}">${statusText}</span>
+      </div>
+      <div class="details-field">
+        <strong>Último Lugar Visto / Last Seen:</strong> ${report.lastSeenLocation.description}
+      </div>
+      ${report.medicalCondition ? `<div class="details-field"><strong>Condiciones Médicas / Needs:</strong> ${report.medicalCondition}</div>` : ''}
+      <div class="details-field">
+        <strong>Reportado Por / Reported By:</strong> ${report.reportedBy ? report.reportedBy.name : 'Anónimo'} (${report.reportedBy ? report.reportedBy.contact : ''})
+      </div>
+      <div class="details-field">
+        <strong>Fecha del Reporte / Date:</strong> ${formatDate(report.reportedAt, state.lang)}
+      </div>
+    `;
+  }
+  
+  const btnConfirm = document.getElementById('btnVoteConfirm');
+  const btnFlag = document.getElementById('btnVoteFlag');
+  const btnAddSighting = document.getElementById('btnAddSightingBtn');
+  const btnSuggestMerge = document.getElementById('btnSuggestMerge');
+  const scoreConfirmCount = document.getElementById('scoreConfirmCount');
+  const scoreFlagCount = document.getElementById('scoreFlagCount');
+  
+  if (scoreConfirmCount) scoreConfirmCount.textContent = `(+${report.upvotes || 0})`;
+  if (scoreFlagCount) scoreFlagCount.textContent = `(-${report.flags || 0})`;
+  
+  const userVoted = hasUserVoted(report.id);
+  if (btnConfirm) {
+    btnConfirm.className = `btn-vote btn-confirm ${userVoted ? 'voted' : ''}`;
+    btnConfirm.onclick = (e) => handleVoteClick(e, report.id, 'confirm');
+  }
+  if (btnFlag) {
+    btnFlag.className = `btn-vote btn-flag ${userVoted ? 'voted' : ''}`;
+    btnFlag.onclick = (e) => handleVoteClick(e, report.id, 'flag');
+  }
+  if (btnAddSighting) {
+    btnAddSighting.onclick = () => {
+      openSightingModal(report.id);
+    };
+  }
+  if (btnSuggestMerge) {
+    btnSuggestMerge.onclick = () => {
+      handleSuggestMerge(report.id);
+    };
+  }
+  
+  if (timelineContainer) {
+    renderTimelineFeed(report, timelineContainer);
+  }
+  
+  modal.style.display = 'flex';
+}
+window.openReportDetailsModal = openReportDetailsModal;
+
+function openSightingModal(reportId) {
+  const report = reportsData.find(r => r.id === reportId);
+  if (!report) return;
+  
+  const modal = document.getElementById('sighting-modal');
+  if (!modal) return;
+  
+  document.getElementById('sighting-report-id').value = report.id;
+  document.getElementById('sighting-content-input').value = '';
+  
+  const targetInfo = document.getElementById('sighting-target-info');
+  if (targetInfo) {
+    targetInfo.innerHTML = `<strong>Agregando información a:</strong> ${report.fullName} ${report.cedula ? `(${report.cedula})` : ''} - <em>Estado actual: ${getLocalizedStatusText(report.status)}</em>`;
+  }
+  
+  modal.style.display = 'flex';
+}
+window.openSightingModal = openSightingModal;
+
+async function submitSightingForm() {
+  const reportId = document.getElementById('sighting-report-id').value;
+  const sightingType = document.getElementById('sighting-type-input').value || 'sighting';
+  const content = document.getElementById('sighting-content-input').value.trim();
+  const reporter = document.getElementById('sighting-reporter-input').value.trim() || (state.lang === 'es' ? 'Anónimo / Anonymous' : 'Anonymous / Anónimo');
+  
+  if (!content) return;
+  
+  const report = reportsData.find(r => r.id === reportId);
+  if (!report) return;
+  
+  report.timeline = report.timeline || [];
+  const newEvent = {
+    id: 'sight_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+    timestamp: new Date().toISOString(),
+    type: sightingType,
+    content: content,
+    authorToken: getOrGenerateUserToken(),
+    reporter: reporter
+  };
+  
+  report.timeline.push(newEvent);
+  
+  if (supabaseClient) {
+    try {
+      await supabaseClient
+        .from('reports')
+        .update({ timeline: report.timeline })
+        .eq('id', report.id);
+    } catch (err) {
+      console.error("Supabase timeline update error:", err);
+    }
+  }
+  
+  saveToLocalStorage();
+  
+  const sightingModal = document.getElementById('sighting-modal');
+  if (sightingModal) sightingModal.style.display = 'none';
+  
+  alert(state.lang === 'es' ? "¡Actualización agregada exitosamente a la línea de tiempo!" : "Update added successfully to the timeline!");
+  
+  renderMapMarkers();
+  renderSidebar();
+  
+  const detailsModal = document.getElementById('report-details-modal');
+  if (detailsModal && detailsModal.style.display !== 'none') {
+    openReportDetailsModal(reportId);
+  } else {
+    const marker = state.markers[reportId];
+    if (marker && marker.isPopupOpen && marker.isPopupOpen()) {
+      marker.openPopup();
+    }
+  }
+}
+
+function handleSuggestMerge(reportId) {
+  const report = reportsData.find(r => r.id === reportId);
+  if (!report) return;
+  
+  const promptText = state.lang === 'es' ? 
+    `Ingrese el nombre o Cédula/ID de la persona duplicada con la cual sugerir fusionar a "${report.fullName}":` : 
+    `Enter the name or ID of the duplicate profile to merge with "${report.fullName}":`;
+    
+  const target = prompt(promptText);
+  if (!target || !target.trim()) return;
+  
+  report.timeline = report.timeline || [];
+  report.timeline.push({
+    id: 'merge_' + Date.now(),
+    timestamp: new Date().toISOString(),
+    type: 'merge_suggestion',
+    content: `🔀 Sugerencia de fusión registrada por la comunidad. Sugerido fusionar con perfil duplicado: "${target.trim()}". Requiere revisión de administrador de triage.`,
+    authorToken: getOrGenerateUserToken(),
+    reporter: 'Comunidad / Community'
+  });
+  
+  saveToLocalStorage();
+  alert(state.lang === 'es' ? "Sugerencia de fusión registrada en la línea de tiempo para revisión del equipo de Triage." : "Merge suggestion recorded on the timeline for Triage team review.");
+  
+  const detailsModal = document.getElementById('report-details-modal');
+  if (detailsModal && detailsModal.style.display !== 'none') {
+    openReportDetailsModal(reportId);
+  }
+}
+window.handleSuggestMerge = handleSuggestMerge;
 
 // 2. Leaflet Map Construction
 function initMap() {
@@ -327,6 +904,19 @@ function createCustomMarker(report) {
   });
 }
 
+function createFacilityMarker(facility) {
+  const typeClass = `pin-fac-${facility.type.toLowerCase().replace(/\s+/g, '-')}`;
+  const htmlMarkup = `<div class="marker-pin ${typeClass}"></div>`;
+  
+  return L.divIcon({
+    className: 'custom-div-icon',
+    html: htmlMarkup,
+    iconSize: [34, 46],
+    iconAnchor: [17, 46],
+    popupAnchor: [0, -38]
+  });
+}
+
 // Populate Leaflet Map Markers
 function renderMapMarkers() {
   if (!state.map) return;
@@ -336,6 +926,55 @@ function renderMapMarkers() {
   // Clear existing markers via batch operation on the layer group
   state.markerLayerGroup.clearLayers();
   state.markers = {};
+  const t = translations[state.lang];
+
+  if (state.activeTab === 'facilities') {
+    const facilities = getFilteredFacilities();
+    facilities.forEach(fac => {
+      const peopleHere = getPeopleForFacility(fac);
+      const typeKey = `fac_type_${fac.type.toLowerCase().replace(/\s+/g, '_')}`;
+      const typeText = t[typeKey] || fac.type;
+      const typeIcon = fac.type === 'Hospital' ? '🏥' : (fac.type === 'Fast Clinic' || fac.type === 'Clinic' ? '⚕️' : (fac.type === 'Triage Clinic' ? '🚨' : (fac.type === 'Morgue' ? '⛪' : '⛺')));
+      
+      let rosterHtml = '';
+      if (peopleHere.length > 0) {
+        rosterHtml = `<div style="margin-top: 8px; border-top: 1px solid var(--border-glass); padding-top: 6px; max-height: 120px; overflow-y: auto;">
+          <strong style="font-size: 0.75rem; color: var(--text-secondary);">Personas Registradas (${peopleHere.length}):</strong>
+          ${peopleHere.map(p => `<div style="font-size: 0.75rem; margin-top: 2px;">• ${p.fullName} (${getLocalizedStatusText(p.status)})</div>`).join('')}
+        </div>`;
+      }
+
+      const popupContent = `
+        <div class="map-popup-container">
+          <div class="map-popup-header">
+            <h4>${typeIcon} ${fac.name}</h4>
+            <span class="facility-type-badge">${typeText}</span>
+          </div>
+          <div class="map-popup-field" style="margin-top: 6px;">
+            <strong>Región / Distancia:</strong> ${fac.region || APP_CONFIG.region} (~${fac.distanceMiles || 0} mi)
+          </div>
+          <div class="map-popup-field">
+            <strong>Dirección:</strong> ${fac.address}
+          </div>
+          <div class="map-popup-field">
+            <strong>Contacto:</strong> ${fac.phone}
+          </div>
+          <div class="map-popup-field">
+            <strong>Capacidad:</strong> ${fac.capacityStatus}
+          </div>
+          ${rosterHtml}
+        </div>
+      `;
+
+      const marker = L.marker([fac.latitude, fac.longitude], {
+        icon: createFacilityMarker(fac)
+      }).bindPopup(popupContent);
+
+      marker.addTo(state.markerLayerGroup);
+      state.markers[`fac-${fac.id}`] = marker;
+    });
+    return;
+  }
 
   // Filter for approved reports and current filter criteria
   const activeReports = getFilteredReports().filter(r => r.triageStatus === 'Approved');
@@ -343,16 +982,17 @@ function renderMapMarkers() {
   activeReports.forEach(report => {
     const lat = report.lastSeenLocation.latitude;
     const lng = report.lastSeenLocation.longitude;
-    const t = translations[state.lang];
     const statusText = getLocalizedStatusText(report.status);
     const photoUrl = report.photoUrl;
+    const badgeHtml = getVerificationBadgeHtml(report);
 
     const popupContent = `
-      <div class="map-popup-container">
+      <div class="map-popup-container" data-report-id="${report.id}">
         <div class="map-popup-header">
           <h4>${report.fullName}</h4>
           <span class="status-badge ${report.status.toLowerCase()}">${statusText}</span>
         </div>
+        <div style="margin: 6px 0;">${badgeHtml}</div>
         ${photoUrl ? `<img src="${photoUrl}" class="map-popup-image" alt="${report.fullName}">` : ''}
         <div class="map-popup-field">
           <strong>${t.popup_last_seen}</strong> ${report.lastSeenLocation.description}
@@ -362,6 +1002,9 @@ function renderMapMarkers() {
           <span>${t.popup_reported_by} ${report.reportedBy.name.split(' ')[0]}</span>
           <span>${formatDate(report.reportedAt, state.lang)}</span>
         </div>
+        <button type="button" class="popup-details-btn" onclick="openReportDetailsModal('${report.id}')">
+          🔍 Ver Detalles, Línea de Tiempo y Votar / View Timeline & Vote (${report.timeline ? report.timeline.length : 0} updates)
+        </button>
       </div>
     `;
 
@@ -380,7 +1023,8 @@ function getFilteredReports() {
     // Check search query
     const nameMatch = report.fullName.toLowerCase().includes(state.activeFilters.search.toLowerCase());
     const locMatch = report.lastSeenLocation.description.toLowerCase().includes(state.activeFilters.search.toLowerCase());
-    const searchMatch = nameMatch || locMatch;
+    const cedulaMatch = report.cedula && report.cedula.toLowerCase().includes(state.activeFilters.search.toLowerCase());
+    const searchMatch = nameMatch || locMatch || cedulaMatch;
 
     // Check status filter
     const statusMatch = state.activeFilters.status === 'All' || report.status === state.activeFilters.status;
@@ -394,10 +1038,15 @@ function renderSidebar() {
   if (!container) return;
 
   container.innerHTML = '';
+  const t = translations[state.lang];
+
+  if (state.activeTab === 'facilities') {
+    renderFacilitiesSidebar(container, t);
+    return;
+  }
   
   // Only display approved records to the public
   const approvedReports = getFilteredReports().filter(r => r.triageStatus === 'Approved');
-  const t = translations[state.lang];
 
   if (approvedReports.length === 0) {
     container.innerHTML = `
@@ -416,6 +1065,7 @@ function renderSidebar() {
     
     const photoSrc = report.photoUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200';
     const statusText = getLocalizedStatusText(report.status);
+    const badgeHtml = getVerificationBadgeHtml(report);
 
     card.innerHTML = `
       <img src="${photoSrc}" class="person-avatar" alt="${report.fullName}">
@@ -425,6 +1075,7 @@ function renderSidebar() {
             <h3>${report.fullName}</h3>
             <span class="status-badge ${report.status.toLowerCase()}">${statusText}</span>
           </div>
+          <div style="margin: 4px 0;">${badgeHtml}</div>
           <div class="location-desc">
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
             ${truncateText(report.lastSeenLocation.description, 42)}
@@ -439,7 +1090,7 @@ function renderSidebar() {
 
     // Click behavior to pan map & focus marker
     card.addEventListener('click', () => {
-      document.querySelectorAll('.person-card').forEach(c => c.classList.remove('selected'));
+      document.querySelectorAll('.person-card, .facility-card').forEach(c => c.classList.remove('selected'));
       card.classList.add('selected');
       
       const lat = report.lastSeenLocation.latitude;
@@ -451,6 +1102,135 @@ function renderSidebar() {
       if (marker) {
         marker.openPopup();
       }
+      openReportDetailsModal(report.id);
+    });
+
+    container.appendChild(card);
+  });
+}
+
+function getPeopleForFacility(facility) {
+  const approvedReports = state.reports.filter(r => r.triageStatus === 'Approved');
+  return approvedReports.filter(report => {
+    if (report.facilityId === facility.id) return true;
+    const desc = (report.lastSeenLocation.description || '').toLowerCase();
+    const facName = facility.name.toLowerCase();
+    const shortName = facName.replace(/de la guaira/g, '').trim();
+    return desc.includes(facName) || (shortName.length > 4 && desc.includes(shortName));
+  });
+}
+
+function getFilteredFacilities() {
+  return state.facilities.filter(fac => {
+    const searchMatch = fac.name.toLowerCase().includes(state.activeFilters.search.toLowerCase()) ||
+                        fac.address.toLowerCase().includes(state.activeFilters.search.toLowerCase()) ||
+                        fac.type.toLowerCase().includes(state.activeFilters.search.toLowerCase());
+    const typeMatch = state.activeFilters.facilityType === 'All' || fac.type === state.activeFilters.facilityType;
+    return searchMatch && typeMatch;
+  });
+}
+
+function renderFacilitiesSidebar(container, t) {
+  const facilities = getFilteredFacilities();
+  if (facilities.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M9 8h1"></path><path d="M9 12h1"></path><path d="M9 16h1"></path><path d="M14 8h1"></path><path d="M14 12h1"></path><path d="M14 16h1"></path><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"></path></svg>
+        <p>${t.fac_empty || 'No matching facilities found.'}</p>
+      </div>
+    `;
+    return;
+  }
+
+  facilities.forEach(fac => {
+    const card = document.createElement('div');
+    card.className = 'facility-card';
+    card.dataset.id = fac.id;
+
+    const peopleHere = getPeopleForFacility(fac);
+    
+    const counts = { Hospitalized: 0, Found: 0, Deceased: 0, Safe: 0, Missing: 0 };
+    peopleHere.forEach(p => {
+      if (counts[p.status] !== undefined) counts[p.status]++;
+      else counts.Found++;
+    });
+
+    const typeKey = `fac_type_${fac.type.toLowerCase().replace(/\s+/g, '_')}`;
+    const typeText = t[typeKey] || fac.type;
+    const typeIcon = fac.type === 'Hospital' ? '🏥' : (fac.type === 'Fast Clinic' || fac.type === 'Clinic' ? '⚕️' : (fac.type === 'Triage Clinic' ? '🚨' : (fac.type === 'Morgue' ? '⛪' : '⛺')));
+
+    card.innerHTML = `
+      <div class="facility-header">
+        <div>
+          <div class="facility-title">${typeIcon} ${fac.name}</div>
+          <div class="location-desc" style="margin-top: 2px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
+            ${fac.address} <span style="color: var(--text-secondary); font-size: 0.75rem;">(${fac.region || APP_CONFIG.region}, ~${fac.distanceMiles || 0} mi)</span>
+          </div>
+        </div>
+        <span class="facility-type-badge">${typeText}</span>
+      </div>
+      
+      <div class="facility-counters">
+        ${counts.Hospitalized > 0 ? `<span class="facility-counter" style="color: var(--status-hospital); border-color: var(--status-hospital);">🔴 ${counts.Hospitalized} ${getLocalizedStatusText('Hospitalized')}</span>` : ''}
+        ${counts.Found > 0 ? `<span class="facility-counter" style="color: var(--status-found); border-color: var(--status-found);">🟢 ${counts.Found} ${getLocalizedStatusText('Found')}</span>` : ''}
+        ${counts.Deceased > 0 ? `<span class="facility-counter" style="color: #ef4444; border-color: #ef4444;">⚫ ${counts.Deceased} ${getLocalizedStatusText('Deceased')}</span>` : ''}
+        ${counts.Safe > 0 ? `<span class="facility-counter" style="color: var(--status-safe); border-color: var(--status-safe);">🔵 ${counts.Safe} ${getLocalizedStatusText('Safe')}</span>` : ''}
+        ${counts.Missing > 0 ? `<span class="facility-counter" style="color: var(--status-missing); border-color: var(--status-missing);">🟡 ${counts.Missing} ${getLocalizedStatusText('Missing')}</span>` : ''}
+        ${peopleHere.length === 0 ? `<span class="facility-counter" style="color: var(--text-muted);">0 Registros</span>` : ''}
+      </div>
+
+      <button type="button" class="facility-roster-btn">
+        <span>${t.fac_roster_btn} (${peopleHere.length})</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
+      
+      <div class="facility-roster" style="display: none;"></div>
+    `;
+
+    const rosterBtn = card.querySelector('.facility-roster-btn');
+    const rosterDiv = card.querySelector('.facility-roster');
+
+    rosterBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isHidden = rosterDiv.style.display === 'none';
+      if (isHidden) {
+        rosterDiv.style.display = 'flex';
+        rosterDiv.innerHTML = '';
+        if (peopleHere.length === 0) {
+          rosterDiv.innerHTML = `<div style="font-size: 0.8rem; color: var(--text-muted); padding: 4px;">No hay personas registradas actualmente en este edificio.</div>`;
+        } else {
+          peopleHere.forEach(p => {
+            const item = document.createElement('div');
+            item.className = 'roster-item';
+            const photoSrc = p.photoUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200';
+            item.innerHTML = `
+              <img src="${photoSrc}" class="roster-avatar" alt="${p.fullName}">
+              <div class="roster-info">
+                <div class="roster-name">${p.fullName} <span style="font-size: 0.7rem; color: var(--text-muted);">(${getLocalizedStatusText(p.status)})</span></div>
+                <div class="roster-notes">${truncateText(p.medicalCondition || p.lastSeenLocation.description, 45)}</div>
+              </div>
+            `;
+            item.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              state.map.setView([p.lastSeenLocation.latitude, p.lastSeenLocation.longitude], 17);
+              const m = state.markers[p.id];
+              if (m) m.openPopup();
+            });
+            rosterDiv.appendChild(item);
+          });
+        }
+      } else {
+        rosterDiv.style.display = 'none';
+      }
+    });
+
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.facility-card, .person-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      state.map.setView([fac.latitude, fac.longitude], 16);
+      const m = state.markers[`fac-${fac.id}`];
+      if (m) m.openPopup();
     });
 
     container.appendChild(card);
@@ -473,13 +1253,42 @@ function initEventListeners() {
     });
   }
 
+  // Sidebar tab clicks
+  document.querySelectorAll('.sidebar-tab').forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => {
+      document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+      tabBtn.classList.add('active');
+      
+      state.activeTab = tabBtn.dataset.tab;
+      
+      const peopleFilters = document.getElementById('people-filters');
+      const facilityFilters = document.getElementById('facility-filters');
+      
+      if (state.activeTab === 'facilities') {
+        if (peopleFilters) peopleFilters.style.display = 'none';
+        if (facilityFilters) facilityFilters.style.display = 'flex';
+      } else {
+        if (peopleFilters) peopleFilters.style.display = 'flex';
+        if (facilityFilters) facilityFilters.style.display = 'none';
+      }
+      
+      renderSidebar();
+      renderMapMarkers();
+    });
+  });
+
   // Filter pill clicks
   document.querySelectorAll('.filter-pill').forEach(pill => {
     pill.addEventListener('click', (e) => {
-      document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
-      
-      state.activeFilters.status = pill.dataset.status;
+      if (pill.dataset.status !== undefined) {
+        document.querySelectorAll('#people-filters .filter-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        state.activeFilters.status = pill.dataset.status;
+      } else if (pill.dataset.facilityType !== undefined) {
+        document.querySelectorAll('#facility-filters .filter-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        state.activeFilters.facilityType = pill.dataset.facilityType;
+      }
       renderSidebar();
       renderMapMarkers();
     });
@@ -515,11 +1324,93 @@ function initEventListeners() {
   }
 
   // Form submit handler
-  const reportForm = document.getElementById('report-intake-form');
+  const reportForm = document.getElementById('reportForm') || document.getElementById('report-intake-form');
   if (reportForm) {
     reportForm.addEventListener('submit', (e) => {
       e.preventDefault();
       submitReportForm(reportForm, closeForm);
+    });
+  }
+
+  // Layer 1: Real-time duplicate checking on name and cedula inputs
+  const nameInputEl = document.getElementById('reportFullName') || document.getElementById('name-input');
+  const cedulaInputEl = document.getElementById('reportCedula');
+  
+  const handleDuplicateCheck = () => {
+    const nameVal = nameInputEl ? nameInputEl.value.trim() : '';
+    const cedulaVal = cedulaInputEl ? cedulaInputEl.value.trim() : '';
+    
+    if (nameVal.length < 3 && cedulaVal.length < 3) {
+      const warnCard = document.getElementById('duplicateWarningCard');
+      if (warnCard) warnCard.style.display = 'none';
+      return;
+    }
+    
+    const matched = reportsData.find(report => {
+      if (cedulaVal.length >= 3 && report.cedula && normalizeString(report.cedula) === normalizeString(cedulaVal)) {
+        return true;
+      }
+      if (nameVal.length >= 3 && calculateSimilarity(report.fullName, nameVal) > 80) {
+        return true;
+      }
+      return false;
+    });
+    
+    const warnCard = document.getElementById('duplicateWarningCard');
+    const warnContent = document.getElementById('duplicateWarningContent');
+    const btnSwitch = document.getElementById('btnSwitchToUpdate');
+    
+    if (matched && warnCard && warnContent) {
+      warnCard.style.display = 'block';
+      const statusText = getLocalizedStatusText(matched.status);
+      warnContent.innerHTML = `
+        <div class="duplicate-match-info">
+          <strong>Coincidencia Encontrada / Match Found:</strong> ${matched.fullName} ${matched.cedula ? `(Cédula: ${matched.cedula})` : ''}<br>
+          <strong>Estado / Status:</strong> <span class="status-badge ${matched.status.toLowerCase()}">${statusText}</span><br>
+          <strong>Último Lugar Visto / Last Seen:</strong> ${matched.lastSeenLocation.description}
+        </div>
+      `;
+      
+      if (btnSwitch) {
+        btnSwitch.onclick = (e) => {
+          e.preventDefault();
+          closeForm();
+          openSightingModal(matched.id);
+        };
+      }
+    } else if (warnCard) {
+      warnCard.style.display = 'none';
+    }
+  };
+  
+  if (nameInputEl) nameInputEl.addEventListener('input', handleDuplicateCheck);
+  if (cedulaInputEl) cedulaInputEl.addEventListener('input', handleDuplicateCheck);
+
+  // Report Details Modal close controls
+  const closeDetailsBtn = document.getElementById('btn-close-details');
+  const detailsModal = document.getElementById('report-details-modal');
+  if (closeDetailsBtn && detailsModal) {
+    closeDetailsBtn.addEventListener('click', () => {
+      detailsModal.style.display = 'none';
+    });
+  }
+  
+  // Add Sighting Modal close controls
+  const closeSightingBtn = document.getElementById('btn-close-sighting');
+  const cancelSightingBtn = document.getElementById('btn-cancel-sighting');
+  const sightingModal = document.getElementById('sighting-modal');
+  const closeSighting = () => {
+    if (sightingModal) sightingModal.style.display = 'none';
+  };
+  if (closeSightingBtn) closeSightingBtn.addEventListener('click', closeSighting);
+  if (cancelSightingBtn) cancelSightingBtn.addEventListener('click', closeSighting);
+  
+  // Sighting Form Submit
+  const sightingForm = document.getElementById('sighting-form');
+  if (sightingForm) {
+    sightingForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitSightingForm();
     });
   }
 
@@ -600,8 +1491,11 @@ function disablePinningMode() {
 }
 
 // Intake Form Submission Execution
-function submitReportForm(formElement, callback) {
-  const fullName = document.getElementById('name-input').value.trim();
+async function submitReportForm(formElement, callback) {
+  const nameInput = document.getElementById('reportFullName') || document.getElementById('name-input');
+  const fullName = nameInput ? nameInput.value.trim() : '';
+  const cedulaEl = document.getElementById('reportCedula');
+  const cedula = cedulaEl ? cedulaEl.value.trim() : null;
   const status = document.getElementById('status-input').value;
   const lat = parseFloat(document.getElementById('lat-input').value);
   const lng = parseFloat(document.getElementById('lng-input').value);
@@ -610,6 +1504,8 @@ function submitReportForm(formElement, callback) {
   const reporterName = document.getElementById('reporter-name-input').value.trim();
   const reporterContact = document.getElementById('reporter-contact-input').value.trim();
   const medicalCondition = document.getElementById('medical-input').value.trim();
+  const facilityInput = document.getElementById('facility-input');
+  const facilityId = facilityInput && facilityInput.value ? facilityInput.value : null;
 
   // Basic check validation
   if (!fullName || !status || isNaN(lat) || isNaN(lng) || !locationDesc || !reporterName || !reporterContact) {
@@ -617,10 +1513,24 @@ function submitReportForm(formElement, callback) {
     return;
   }
 
+  // Layer 2: Algorithmic Fuzzy Matching & Deduplication checking
+  const potentialDuplicates = [];
+  reportsData.forEach(existing => {
+    const cedulaMatch = cedula && existing.cedula && normalizeString(existing.cedula) === normalizeString(cedula);
+    const nameSimilarity = calculateSimilarity(existing.fullName, fullName);
+    if (cedulaMatch || nameSimilarity > 80) {
+      if (!potentialDuplicates.includes(existing.id)) {
+        potentialDuplicates.push(existing.id);
+      }
+    }
+  });
+
   const newReport = {
     id: Date.now().toString(),
     fullName,
+    cedula: cedula || null,
     status,
+    facilityId: facilityId || null,
     lastSeenLocation: {
       latitude: lat,
       longitude: lng,
@@ -633,8 +1543,45 @@ function submitReportForm(formElement, callback) {
       contact: reporterContact
     },
     medicalCondition: medicalCondition || null,
-    triageStatus: 'Pending' // Requires admin triage approval
+    triageStatus: 'Pending', // Requires admin triage approval
+    potentialDuplicates: potentialDuplicates,
+    verificationScore: 0,
+    upvotes: 0,
+    flags: 0,
+    timeline: [
+      {
+        id: 'init_' + Date.now(),
+        timestamp: new Date().toISOString(),
+        type: 'created',
+        content: `Reporte inicial registrado por ${reporterName} (${reporterContact}). Estado: ${getLocalizedStatusText(status)}. ${locationDesc}`,
+        authorToken: getOrGenerateUserToken(),
+        reporter: reporterName
+      }
+    ]
   };
+
+  if (supabaseClient) {
+    try {
+      const { error } = await supabaseClient
+        .from('reports')
+        .insert([jsToDb(newReport)]);
+        
+      if (error) {
+        console.error("Supabase insert error:", error);
+        alert(translations[state.lang].alert_cloud_error + error.message);
+      } else {
+        // Successfully inserted to Supabase!
+        state.reports.push(newReport);
+        saveToLocalStorage();
+        alert(translations[state.lang].alert_success);
+        resetForm();
+        callback();
+        return;
+      }
+    } catch (err) {
+      console.error("Supabase insert exception:", err);
+    }
+  }
 
   state.reports.push(newReport);
   saveToLocalStorage();
