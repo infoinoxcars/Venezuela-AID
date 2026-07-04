@@ -31,6 +31,13 @@
     </div>
     <nav class="nav-links" aria-label="Navegación principal">
       <div class="header-controls">
+        <!-- Map View Toggle Button -->
+        <button class="btn-map-toggle" id="btn-map-toggle" aria-label="Toggle Map View" title="Toggle Map View">
+          <svg id="map-toggle-icon-on" class="theme-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          <svg id="map-toggle-icon-off" class="theme-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
+          <span id="map-toggle-text" data-i18n="toggle_map_hide">Ocultar Mapa</span>
+        </button>
+
         <!-- Language Button -->
         <button class="btn-lang" id="btn-lang-toggle" aria-label="Change Language" title="Change Language">
           <svg class="theme-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
@@ -233,22 +240,22 @@
           <div class="details-timeline-section">
             <div class="voting-action-buttons" id="votingButtonsContainer">
               <button type="button" class="btn-vote btn-confirm" id="btnVoteConfirm" title="Confirm (+1)">
-                👍 <span>Confirm (+1)</span> <strong id="scoreConfirmCount" class="vote-count">(0)</strong>
+                👍 <span data-i18n="btn_confirm">Confirm</span> <strong id="scoreConfirmCount" class="vote-count">(0)</strong>
               </button>
               <button type="button" class="btn-vote btn-flag" id="btnVoteFlag" title="Flag (-1)">
-                ⚠️ <span>Flag (-1)</span> <strong id="scoreFlagCount" class="vote-count">(0)</strong>
+                ⚠️ <span data-i18n="btn_flag">Flag</span> <strong id="scoreFlagCount" class="vote-count">(0)</strong>
               </button>
               <button type="button" class="btn-vote btn-add-sighting" id="btnAddSightingBtn" title="Add Sighting / Status Update">
-                ➕ <span>Add Sighting / Status Update</span>
+                ➕ <span data-i18n="btn_add_sighting">Add Sighting / Status Update</span>
               </button>
               <button type="button" class="btn-vote btn-suggest-merge" id="btnSuggestMerge" title="Suggest Merge">
-                🔀 <span>Suggest Merge</span>
+                🔀 <span data-i18n="btn_suggest_merge">Suggest Merge</span>
               </button>
             </div>
             
             <hr class="divider-glass">
             
-            <h3 class="timeline-title">Línea de Tiempo de Actividad / Activity Timeline</h3>
+            <h3 class="timeline-title" data-i18n="modal_timeline_title">Línea de Tiempo de Actividad / Activity Timeline</h3>
             <div class="vertical-timeline-feed" id="timelineContainer">
               <!-- Chronological timeline items rendered by app.js -->
             </div>
@@ -262,7 +269,7 @@
   <div class="modal-overlay" id="sighting-modal" role="dialog" aria-modal="true" aria-labelledby="sighting-modal-title" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="sighting-modal-title">➕ Agregar Avistamiento / Status Update</h2>
+        <h2 id="sighting-modal-title" data-i18n="sighting_modal_title">➕ Agregar Avistamiento / Status Update</h2>
         <button class="close-btn" id="btn-close-sighting" aria-label="Cerrar modal">&times;</button>
       </div>
       <div class="modal-body">
@@ -270,11 +277,11 @@
         <form id="sighting-form">
           <input type="hidden" id="sighting-report-id" name="reportId">
           <div class="form-group">
-            <label for="sighting-type-input">Tipo de Actualización / Update Type</label>
+            <label for="sighting-type-input" data-i18n="sighting_label_type">Tipo de Actualización / Update Type</label>
             <select id="sighting-type-input" name="sightingType">
-              <option value="sighting">Avistamiento / Sighting 👁️</option>
-              <option value="status_update">Actualización de Estado / Status Update 📋</option>
-              <option value="location_update">Nueva Ubicación / Location Update 📍</option>
+              <option value="sighting" data-i18n="sighting_opt_sighting">Avistamiento / Sighting 👁️</option>
+              <option value="status_update" data-i18n="sighting_opt_status">Actualización de Estado / Status Update 📋</option>
+              <option value="location_update" data-i18n="sighting_opt_location">Nueva Ubicación / Location Update 📍</option>
             </select>
           </div>
           <div class="form-group">
@@ -287,7 +294,7 @@
           </div>
           <div class="form-actions">
             <button type="button" class="btn btn-secondary" id="btn-cancel-sighting">Cancelar</button>
-            <button type="submit" class="btn btn-primary">➕ Guardar Actualización / Save Update</button>
+            <button type="submit" class="btn btn-primary" data-i18n="sighting_btn_save">➕ Guardar Actualización / Save Update</button>
           </div>
         </form>
       </div>

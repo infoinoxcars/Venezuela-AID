@@ -14,6 +14,38 @@ if (typeof APP_CONFIG !== 'undefined' && APP_CONFIG.supabase && APP_CONFIG.supab
   }
 }
 
+// Helper: Resolve photo URLs (remove unsplash placeholders, prefix relative paths)
+function resolvePhotoUrl(url) {
+  if (!url || typeof url !== 'string' || url.trim() === '') {
+    return null;
+  }
+  if (url.includes('images.unsplash.com') || url.includes('unsplash.com')) {
+    return null;
+  }
+  if (url.startsWith('/')) {
+    return 'https://venezuelatebusca.com' + url;
+  }
+  return url.trim();
+}
+window.resolvePhotoUrl = resolvePhotoUrl;
+
+// Helper: Generate dignified avatar HTML (with inline error handler and silhouette fallback)
+function getAvatarHtml(url, className, altText = '', customStyle = '', iconSize = 24) {
+  const resolved = resolvePhotoUrl(url);
+  const silhouetteStyle = `display: flex; align-items: center; justify-content: center; background-color: rgba(255, 255, 255, 0.05); color: #8a99ad; ${customStyle}`;
+  const silhouetteHtml = `<div class="${className} no-photo" title="Sin foto disponible / No photo available" style="${silhouetteStyle}"><svg xmlns="http://www.w3.org/2000/svg" width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`;
+  
+  if (!resolved) {
+    return silhouetteHtml;
+  }
+  
+  const hiddenSilhouetteStyle = `display: none; align-items: center; justify-content: center; background-color: rgba(255, 255, 255, 0.05); color: #8a99ad; ${customStyle}`;
+  const hiddenSilhouetteHtml = `<div class="${className} no-photo" title="Sin foto disponible / No photo available" style="${hiddenSilhouetteStyle}"><svg xmlns="http://www.w3.org/2000/svg" width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`;
+  
+  return `<img src="${resolved}" class="${className}" style="${customStyle}" alt="${altText}" onerror="this.onerror=null; this.style.display='none'; if(this.nextElementSibling) { this.nextElementSibling.style.display='flex'; }">${hiddenSilhouetteHtml}`;
+}
+window.getAvatarHtml = getAvatarHtml;
+
 // Helper: Convert raw Postgres or localStorage row to v2.0 standardized object
 function normalizeReport(row) {
   const id = String(row.id || Date.now());
@@ -21,7 +53,7 @@ function normalizeReport(row) {
   const cedula = (row.cedula || row.id_number || '').trim() || null;
   const status = row.status || 'Missing';
   const lastSeenLocation = row.lastSeenLocation || row.last_seen_location || { latitude: 0, longitude: 0, description: 'No location specified' };
-  const photoUrl = row.photoUrl || row.photo_url || null;
+  const photoUrl = resolvePhotoUrl(row.photoUrl || row.photo_url || null);
   const reportedAt = row.reportedAt || row.reported_at || new Date().toISOString();
   const reportedBy = row.reportedBy || row.reported_by || { name: 'Anónimo / Anonymous', contact: '' };
   const medicalCondition = row.medicalCondition || row.medical_condition || null;
@@ -85,7 +117,7 @@ function jsToDb(obj) {
     cedula: obj.cedula,
     status: obj.status,
     last_seen_location: obj.lastSeenLocation,
-    photo_url: obj.photoUrl || null,
+    photo_url: resolvePhotoUrl(obj.photoUrl) || null,
     reported_at: obj.reportedAt,
     reported_by: obj.reportedBy,
     medical_condition: obj.medicalCondition || null,
@@ -623,7 +655,7 @@ function renderAuditTable() {
   filtered.forEach(report => {
     const tr = document.createElement('tr');
     
-    const photoSrc = report.photoUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200';
+    const photoHtml = getAvatarHtml(report.photoUrl, 'triage-avatar', report.fullName, '', 20);
     const locationStr = `${report.lastSeenLocation.description} (${Number(report.lastSeenLocation.latitude).toFixed(4)}, ${Number(report.lastSeenLocation.longitude).toFixed(4)})`;
     const statusText = getLocalizedStatusText(report.status);
 
@@ -645,7 +677,7 @@ function renderAuditTable() {
 
     tr.innerHTML = `
       <td>
-        <img src="${photoSrc}" class="triage-avatar" alt="${report.fullName}">
+        ${photoHtml}
         <div style="text-align: center;">${cedulaDisplay}</div>
       </td>
       <td>
@@ -768,11 +800,11 @@ window.openTimelineModal = function(id) {
   if (!modal || !summaryEl || !listEl) return;
 
   const t = translations[state.lang || 'es'];
-  const photoSrc = report.photoUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200';
+  const photoHtml = getAvatarHtml(report.photoUrl, 'triage-avatar', report.fullName, 'width: 50px; height: 50px; border-radius: 50%; object-fit: cover;', 24);
 
   summaryEl.innerHTML = `
     <div style="display: flex; gap: 12px; align-items: center;">
-      <img src="${photoSrc}" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;" alt="${report.fullName}">
+      ${photoHtml}
       <div>
         <strong style="font-size: 1rem; color: var(--text-primary); display: block;">${report.fullName}</strong>
         <span style="font-size: 0.8rem; color: var(--text-secondary);">ID: #${report.id} | Cédula: ${report.cedula || t.no_cedula}</span>

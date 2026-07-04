@@ -17,6 +17,38 @@ if (typeof APP_CONFIG !== 'undefined' && APP_CONFIG.supabase && APP_CONFIG.supab
   }
 }
 
+// Helper: Resolve photo URLs (remove unsplash placeholders, prefix relative paths)
+function resolvePhotoUrl(url) {
+  if (!url || typeof url !== 'string' || url.trim() === '') {
+    return null;
+  }
+  if (url.includes('images.unsplash.com') || url.includes('unsplash.com')) {
+    return null;
+  }
+  if (url.startsWith('/')) {
+    return 'https://venezuelatebusca.com' + url;
+  }
+  return url.trim();
+}
+window.resolvePhotoUrl = resolvePhotoUrl;
+
+// Helper: Generate dignified avatar HTML (with inline error handler and silhouette fallback)
+function getAvatarHtml(url, className, altText = '', customStyle = '', iconSize = 24) {
+  const resolved = resolvePhotoUrl(url);
+  const silhouetteStyle = `display: flex; align-items: center; justify-content: center; background-color: rgba(255, 255, 255, 0.05); color: #8a99ad; ${customStyle}`;
+  const silhouetteHtml = `<div class="${className} no-photo" title="Sin foto disponible / No photo available" style="${silhouetteStyle}"><svg xmlns="http://www.w3.org/2000/svg" width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`;
+  
+  if (!resolved) {
+    return silhouetteHtml;
+  }
+  
+  const hiddenSilhouetteStyle = `display: none; align-items: center; justify-content: center; background-color: rgba(255, 255, 255, 0.05); color: #8a99ad; ${customStyle}`;
+  const hiddenSilhouetteHtml = `<div class="${className} no-photo" title="Sin foto disponible / No photo available" style="${hiddenSilhouetteStyle}"><svg xmlns="http://www.w3.org/2000/svg" width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`;
+  
+  return `<img src="${resolved}" class="${className}" style="${customStyle}" alt="${altText}" onerror="this.onerror=null; this.style.display='none'; if(this.nextElementSibling) { this.nextElementSibling.style.display='flex'; }">${hiddenSilhouetteHtml}`;
+}
+window.getAvatarHtml = getAvatarHtml;
+
 // Helper: Convert Postgres snake_case row to JS camelCase object
 function dbToJs(row) {
   return {
@@ -25,7 +57,7 @@ function dbToJs(row) {
     cedula: row.cedula || null,
     status: row.status || 'Missing',
     lastSeenLocation: row.last_seen_location || { latitude: 0, longitude: 0, description: '' },
-    photoUrl: row.photo_url || null,
+    photoUrl: resolvePhotoUrl(row.photo_url || row.photoUrl || null),
     reportedAt: row.reported_at || new Date().toISOString(),
     reportedBy: row.reported_by || { name: 'Anonymous / Anónimo', contact: '' },
     medicalCondition: row.medical_condition || null,
@@ -46,7 +78,7 @@ function jsToDb(obj) {
     cedula: obj.cedula || null,
     status: obj.status,
     last_seen_location: obj.lastSeenLocation,
-    photo_url: obj.photoUrl || null,
+    photo_url: resolvePhotoUrl(obj.photoUrl) || null,
     reported_at: obj.reportedAt,
     reported_by: obj.reportedBy,
     medical_condition: obj.medicalCondition || null,
@@ -76,7 +108,8 @@ let state = {
   pinningMode: false,
   tempPinMarker: null,
   theme: localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
-  lang: localStorage.getItem('lang') || 'es'
+  lang: localStorage.getItem('lang') || 'es',
+  mapVisible: localStorage.getItem('mapVisible') !== null ? localStorage.getItem('mapVisible') === 'true' : true
 };
 
 let reportsData = state.reports;
@@ -160,10 +193,54 @@ const translations = {
     alert_success: "¡Reporte enviado! Actualmente está en la cola de verificación. Un administrador del sistema lo revisará antes de que se publique en el mapa.",
     alert_cloud_error: "Aviso de red: No se pudo enviar a la nube. Se guardará localmente. Detalle: ",
     
+    // Map view
+    toggle_map_hide: "Ocultar Mapa",
+    toggle_map_show: "Ver Mapa",
+    
     // Theme
     toggle_theme_light: "Modo Claro",
     toggle_theme_dark: "Modo Oscuro",
-    toggle_theme: "Cambiar tema"
+    toggle_theme: "Cambiar tema",
+    
+    // Modal Details & Profile Labels
+    modal_name: "Nombre:",
+    modal_cedula: "(Cédula:",
+    modal_status: "Estado:",
+    modal_last_seen: "Último Lugar Visto:",
+    modal_needs: "Condiciones Médicas / Necesidades:",
+    modal_reported_by: "Reportado Por:",
+    modal_date: "Fecha del Reporte:",
+    modal_anonymous: "Anónimo",
+    modal_no_medical: "Sin detalles médicos u observaciones adicionales registrados.",
+    modal_timeline_title: "Línea de Tiempo de Actividad",
+    
+    // Voting Buttons
+    btn_confirm: "Confirmar",
+    btn_flag: "Reportar",
+    btn_add_sighting: "Agregar Avistamiento / Actualización",
+    btn_suggest_merge: "Sugerir Fusión",
+    
+    // Map Popup
+    popup_view_details: "🔍 Ver Detalles, Línea de Tiempo y Votar",
+    popup_updates: "actualizaciones",
+    
+    // Timeline Feed Headers & System Notes
+    timeline_update: "Actualización",
+    timeline_created: "Registro Inicial 📍",
+    timeline_sighting: "Avistamiento 👁️",
+    timeline_status_update: "Actualización de Estado 📋",
+    timeline_location_update: "Nueva Ubicación 📍",
+    timeline_merge_suggestion: "Sugerencia de Fusión 🔀",
+    timeline_imported_report: "Reporte importado desde venezuelatebusca.com. Estado registrado:",
+    timeline_initial_report: "Reporte inicial registrado por",
+    
+    // Sighting Modal
+    sighting_modal_title: "➕ Agregar Avistamiento / Actualización",
+    sighting_label_type: "Tipo de Actualización",
+    sighting_opt_sighting: "Avistamiento 👁️",
+    sighting_opt_status: "Actualización de Estado 📋",
+    sighting_opt_location: "Nueva Ubicación 📍",
+    sighting_btn_save: "➕ Guardar Actualización"
   },
   en: {
     brand_title: `${APP_CONFIG.appNameBase.toUpperCase()}`,
@@ -242,10 +319,54 @@ const translations = {
     alert_success: "Report Submitted! It is currently in the verification queue. A system administrator will review it before it goes live on the public map.",
     alert_cloud_error: "Network notice: Could not send to cloud. Saving locally. Detail: ",
     
+    // Map view
+    toggle_map_hide: "Hide Map",
+    toggle_map_show: "Show Map",
+    
     // Theme
     toggle_theme_light: "Light Mode",
     toggle_theme_dark: "Dark Mode",
-    toggle_theme: "Toggle Theme"
+    toggle_theme: "Toggle Theme",
+    
+    // Modal Details & Profile Labels
+    modal_name: "Name:",
+    modal_cedula: "(ID / Cédula:",
+    modal_status: "Status:",
+    modal_last_seen: "Last Seen Location:",
+    modal_needs: "Medical Conditions / Needs:",
+    modal_reported_by: "Reported By:",
+    modal_date: "Report Date:",
+    modal_anonymous: "Anonymous",
+    modal_no_medical: "No medical details or additional observations recorded.",
+    modal_timeline_title: "Activity Timeline",
+    
+    // Voting Buttons
+    btn_confirm: "Confirm",
+    btn_flag: "Flag",
+    btn_add_sighting: "Add Sighting / Status Update",
+    btn_suggest_merge: "Suggest Merge",
+    
+    // Map Popup
+    popup_view_details: "🔍 View Details, Timeline & Vote",
+    popup_updates: "updates",
+    
+    // Timeline Feed Headers & System Notes
+    timeline_update: "Update",
+    timeline_created: "Initial Report 📍",
+    timeline_sighting: "Sighting 👁️",
+    timeline_status_update: "Status Update 📋",
+    timeline_location_update: "New Location 📍",
+    timeline_merge_suggestion: "Merge Suggestion 🔀",
+    timeline_imported_report: "Report imported from venezuelatebusca.com. Registered status:",
+    timeline_initial_report: "Initial report registered by",
+    
+    // Sighting Modal
+    sighting_modal_title: "➕ Add Sighting / Status Update",
+    sighting_label_type: "Update Type",
+    sighting_opt_sighting: "Sighting 👁️",
+    sighting_opt_status: "Status Update 📋",
+    sighting_opt_location: "Location Update 📍",
+    sighting_btn_save: "➕ Save Update"
   }
 };
 
@@ -310,6 +431,15 @@ function applyLanguage(lang) {
     }
   }
 
+  const mapToggleText = document.getElementById('map-toggle-text');
+  if (mapToggleText && translations[lang]) {
+    if (state.mapVisible === false) {
+      mapToggleText.textContent = translations[lang].toggle_map_show;
+    } else {
+      mapToggleText.textContent = translations[lang].toggle_map_hide;
+    }
+  }
+
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.getAttribute('data-i18n');
     if (translations[lang] && translations[lang][key]) {
@@ -345,15 +475,59 @@ function applyLanguage(lang) {
 
   renderSidebar();
   renderMapMarkers();
+
+  if (state.currentOpenReportId && document.getElementById('report-details-modal')?.style.display === 'flex') {
+    openReportDetailsModal(state.currentOpenReportId);
+  }
+}
+
+function applyMapView(visible) {
+  if (visible !== undefined) {
+    state.mapVisible = visible;
+  }
+  const appContent = document.querySelector('.app-content');
+  const btnText = document.getElementById('map-toggle-text');
+  const iconOn = document.getElementById('map-toggle-icon-on');
+  const iconOff = document.getElementById('map-toggle-icon-off');
+  const t = translations[state.lang] || translations.es;
+
+  if (state.mapVisible === false) {
+    if (appContent) appContent.classList.add('map-hidden');
+    if (btnText && t) btnText.textContent = t.toggle_map_show;
+    if (iconOn) iconOn.style.display = 'none';
+    if (iconOff) iconOff.style.display = 'inline';
+  } else {
+    if (appContent) appContent.classList.remove('map-hidden');
+    if (btnText && t) btnText.textContent = t.toggle_map_hide;
+    if (iconOn) iconOn.style.display = 'inline';
+    if (iconOff) iconOff.style.display = 'none';
+    
+    if (state.map) {
+      setTimeout(() => {
+        state.map.invalidateSize();
+      }, 250);
+    }
+  }
+  localStorage.setItem('mapVisible', state.mapVisible);
 }
 
 function getLocalizedStatusText(status) {
-  const statusKey = `status_${status.toLowerCase()}`;
+  if (!status) return '';
+  let cleanStatus = String(status).trim();
+  const lower = cleanStatus.toLowerCase();
+  let mapped = lower;
+  if (lower === 'desaparecido' || lower === 'desaparecida') mapped = 'missing';
+  else if (lower === 'encontrado' || lower === 'encontrada') mapped = 'found';
+  else if (lower === 'hospitalizado' || lower === 'hospitalizada') mapped = 'hospitalized';
+  else if (lower === 'a salvo' || lower === 'sano y salvo' || lower === 'sana y salva') mapped = 'safe';
+  else if (lower === 'fallecido' || lower === 'fallecida') mapped = 'deceased';
+
+  const statusKey = `status_${mapped}`;
   const lang = state.lang || 'es';
   if (translations[lang] && translations[lang][statusKey]) {
     return translations[lang][statusKey];
   }
-  return status;
+  return cleanStatus;
 }
 
 // Initialize Application
@@ -362,6 +536,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initMap();
   applyTheme(state.theme);
   applyLanguage(state.lang);
+  applyMapView(state.mapVisible);
   initEventListeners();
 });
 
@@ -369,13 +544,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 async function initData() {
   await fetchFacilities();
 
-  // If Supabase is active, fetch approved reports directly from the cloud
+  // If Supabase is active, fetch approved and public reports directly from the cloud
   if (supabaseClient) {
     try {
       const { data, error } = await supabaseClient
         .from('reports')
         .select('*')
-        .eq('triage_status', 'Approved')
+        .in('triage_status', ['Approved', 'Public', 'Verified'])
         .order('reported_at', { ascending: false });
         
       if (error) {
@@ -630,15 +805,17 @@ window.handleVoteClick = handleVoteClick;
 function renderTimelineFeed(report, container) {
   container.innerHTML = '';
   const timeline = report.timeline || [];
+  const t = translations[state.lang || 'es'];
   
   if (timeline.length === 0) {
+    const repName = report.reportedBy ? report.reportedBy.name : (t.modal_anonymous || 'Anónimo');
     timeline.push({
       id: 'init_' + report.id,
       timestamp: report.reportedAt || new Date().toISOString(),
       type: 'created',
-      content: `Reporte inicial registrado por ${report.reportedBy ? report.reportedBy.name : 'Anónimo'}. Estado: ${getLocalizedStatusText(report.status)}. ${report.lastSeenLocation.description}`,
+      content: `Reporte inicial registrado por ${repName}. Estado: ${getLocalizedStatusText(report.status)}. ${report.lastSeenLocation.description}`,
       authorToken: 'system',
-      reporter: report.reportedBy ? report.reportedBy.name : 'Anónimo'
+      reporter: repName
     });
   }
   
@@ -648,24 +825,48 @@ function renderTimelineFeed(report, container) {
     const itemEl = document.createElement('div');
     itemEl.className = `timeline-item ${item.type || 'sighting'}`;
     
-    let typeLabel = 'Actualización / Update';
+    let typeLabel = t.timeline_update || 'Actualización / Update';
     let dotClass = 'sighting';
     if (item.type === 'created') {
-      typeLabel = 'Registro Inicial / Initial Report 📍';
+      typeLabel = t.timeline_created || 'Registro Inicial / Initial Report 📍';
       dotClass = 'created';
     } else if (item.type === 'sighting') {
-      typeLabel = 'Avistamiento / Sighting 👁️';
+      typeLabel = t.timeline_sighting || 'Avistamiento / Sighting 👁️';
       dotClass = 'sighting';
-    } else if (item.type === 'status_update') {
-      typeLabel = 'Estado / Status 📋';
+    } else if (item.type === 'status_update' || item.type === 'status_change') {
+      typeLabel = t.timeline_status_update || 'Estado / Status 📋';
       dotClass = 'status_update';
     } else if (item.type === 'location_update') {
-      typeLabel = 'Nueva Ubicación / Location 📍';
+      typeLabel = t.timeline_location_update || 'Nueva Ubicación / Location 📍';
       dotClass = 'location_update';
     } else if (item.type === 'merge_suggestion') {
-      typeLabel = 'Sugerencia de Fusión / Merge Suggestion 🔀';
+      typeLabel = t.timeline_merge_suggestion || 'Sugerencia de Fusión / Merge Suggestion 🔀';
       dotClass = 'merge_suggestion';
     }
+    
+    let displayContent = item.content || '';
+    if (displayContent.includes('Reporte importado desde venezuelatebusca.com.')) {
+      const parts = displayContent.trim().replace(/\.$/, '').split(/[\s:]+/);
+      const statusVal = parts[parts.length - 1];
+      const localizedStatusText = getLocalizedStatusText(statusVal);
+      displayContent = `${t.timeline_imported_report} ${localizedStatusText}.`;
+    } else if (displayContent.startsWith('Reporte inicial registrado por') || item.type === 'created') {
+      let reporterName = item.reporter;
+      if (!reporterName) {
+        const match = displayContent.match(/^Reporte inicial registrado por ([^.]+)\./);
+        if (match && match[1]) {
+          reporterName = match[1].trim();
+        } else {
+          reporterName = report.reportedBy ? report.reportedBy.name : t.modal_anonymous;
+        }
+      }
+      if (reporterName === 'Anónimo' || reporterName === 'Anonymous') {
+        reporterName = t.modal_anonymous;
+      }
+      displayContent = `${t.timeline_initial_report} ${reporterName}. ${t.modal_status} ${getLocalizedStatusText(report.status)}. ${report.lastSeenLocation.description}`;
+    }
+    
+    const reporterDisplay = item.reporter ? (item.reporter === 'Anónimo' || item.reporter === 'Anonymous' ? t.modal_anonymous : item.reporter) : '';
     
     itemEl.innerHTML = `
       <div class="timeline-dot ${dotClass}"></div>
@@ -674,8 +875,8 @@ function renderTimelineFeed(report, container) {
           <span class="timeline-type-label">${typeLabel}</span>
           <span class="timeline-time">${formatDate(item.timestamp, state.lang)}</span>
         </div>
-        <div class="timeline-body">${item.content}</div>
-        ${item.reporter ? `<div class="timeline-author">Por: ${item.reporter}</div>` : ''}
+        <div class="timeline-body">${displayContent}</div>
+        ${reporterDisplay ? `<div class="timeline-author">${t.card_by || 'Por:'} ${reporterDisplay}</div>` : ''}
       </div>
     `;
     container.appendChild(itemEl);
@@ -684,41 +885,51 @@ function renderTimelineFeed(report, container) {
 window.renderTimelineFeed = renderTimelineFeed;
 
 function openReportDetailsModal(reportId) {
+  state.currentOpenReportId = reportId;
   const report = reportsData.find(r => r.id === reportId);
   if (!report) return;
   
   const modal = document.getElementById('report-details-modal');
   if (!modal) return;
   
+  const t = translations[state.lang || 'es'];
   const titleEl = document.getElementById('details-modal-title');
   const badgeContainer = document.getElementById('details-v2-badge');
   const mainInfo = document.getElementById('details-main-info-content');
   const timelineContainer = document.getElementById('timelineContainer');
+  const timelineTitleEl = modal.querySelector('.timeline-title');
   
   if (titleEl) titleEl.textContent = `${report.fullName} - ${getLocalizedStatusText(report.status)}`;
   if (badgeContainer) badgeContainer.innerHTML = getVerificationBadgeHtml(report);
+  if (timelineTitleEl && t.modal_timeline_title) timelineTitleEl.textContent = t.modal_timeline_title;
   
-  const photoSrc = report.photoUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=400';
+  const photoHtml = getAvatarHtml(report.photoUrl, 'details-photo-preview', report.fullName, '', 48);
   const statusText = getLocalizedStatusText(report.status);
   
   if (mainInfo) {
+    const repBy = report.reportedBy ? (report.reportedBy.name === 'Anónimo' || report.reportedBy.name === 'Anonymous' ? t.modal_anonymous : report.reportedBy.name) : t.modal_anonymous;
+    const repContact = report.reportedBy && report.reportedBy.contact ? ` (${report.reportedBy.contact})` : '';
+    const medicalHtml = report.medicalCondition ? 
+      `<div class="details-field"><strong>${t.modal_needs}</strong> ${report.medicalCondition}</div>` : 
+      `<div class="details-field"><strong>${t.modal_needs}</strong> <span style="color: var(--text-muted); font-style: italic;">${t.modal_no_medical}</span></div>`;
+      
     mainInfo.innerHTML = `
-      ${report.photoUrl ? `<img src="${photoSrc}" class="details-photo-preview" alt="${report.fullName}">` : ''}
+      <div style="margin-bottom: 16px; text-align: center;">${photoHtml}</div>
       <div class="details-field">
-        <strong>Nombre / Name:</strong> ${report.fullName} ${report.cedula ? `(Cédula: ${report.cedula})` : ''}
+        <strong>${t.modal_name}</strong> ${report.fullName} ${report.cedula ? `${t.modal_cedula} ${report.cedula})` : ''}
       </div>
       <div class="details-field">
-        <strong>Estado / Status:</strong> <span class="status-badge ${report.status.toLowerCase()}">${statusText}</span>
+        <strong>${t.modal_status}</strong> <span class="status-badge ${report.status.toLowerCase()}">${statusText}</span>
       </div>
       <div class="details-field">
-        <strong>Último Lugar Visto / Last Seen:</strong> ${report.lastSeenLocation.description}
+        <strong>${t.modal_last_seen}</strong> ${report.lastSeenLocation.description}
       </div>
-      ${report.medicalCondition ? `<div class="details-field"><strong>Condiciones Médicas / Needs:</strong> ${report.medicalCondition}</div>` : ''}
+      ${medicalHtml}
       <div class="details-field">
-        <strong>Reportado Por / Reported By:</strong> ${report.reportedBy ? report.reportedBy.name : 'Anónimo'} (${report.reportedBy ? report.reportedBy.contact : ''})
+        <strong>${t.modal_reported_by}</strong> ${repBy}${repContact}
       </div>
       <div class="details-field">
-        <strong>Fecha del Reporte / Date:</strong> ${formatDate(report.reportedAt, state.lang)}
+        <strong>${t.modal_date}</strong> ${formatDate(report.reportedAt, state.lang)}
       </div>
     `;
   }
@@ -727,27 +938,26 @@ function openReportDetailsModal(reportId) {
   const btnFlag = document.getElementById('btnVoteFlag');
   const btnAddSighting = document.getElementById('btnAddSightingBtn');
   const btnSuggestMerge = document.getElementById('btnSuggestMerge');
-  const scoreConfirmCount = document.getElementById('scoreConfirmCount');
-  const scoreFlagCount = document.getElementById('scoreFlagCount');
-  
-  if (scoreConfirmCount) scoreConfirmCount.textContent = `(+${report.upvotes || 0})`;
-  if (scoreFlagCount) scoreFlagCount.textContent = `(-${report.flags || 0})`;
   
   const userVoted = hasUserVoted(report.id);
   if (btnConfirm) {
+    btnConfirm.innerHTML = '👍 <span data-i18n="btn_confirm">' + t.btn_confirm + '</span> <strong id="scoreConfirmCount" class="vote-count">(+' + (report.upvotes || 0) + ')</strong>';
     btnConfirm.className = `btn-vote btn-confirm ${userVoted ? 'voted' : ''}`;
     btnConfirm.onclick = (e) => handleVoteClick(e, report.id, 'confirm');
   }
   if (btnFlag) {
+    btnFlag.innerHTML = '⚠️ <span data-i18n="btn_flag">' + t.btn_flag + '</span> <strong id="scoreFlagCount" class="vote-count">(-' + (report.flags || 0) + ')</strong>';
     btnFlag.className = `btn-vote btn-flag ${userVoted ? 'voted' : ''}`;
     btnFlag.onclick = (e) => handleVoteClick(e, report.id, 'flag');
   }
   if (btnAddSighting) {
+    btnAddSighting.innerHTML = '➕ <span data-i18n="btn_add_sighting">' + t.btn_add_sighting + '</span>';
     btnAddSighting.onclick = () => {
       openSightingModal(report.id);
     };
   }
   if (btnSuggestMerge) {
+    btnSuggestMerge.innerHTML = '🔀 <span data-i18n="btn_suggest_merge">' + t.btn_suggest_merge + '</span>';
     btnSuggestMerge.onclick = () => {
       handleSuggestMerge(report.id);
     };
@@ -976,8 +1186,8 @@ function renderMapMarkers() {
     return;
   }
 
-  // Filter for approved reports and current filter criteria
-  const activeReports = getFilteredReports().filter(r => r.triageStatus === 'Approved');
+  // Filter for active/public reports and current filter criteria
+  const activeReports = getFilteredReports().filter(r => r.triageStatus === 'Approved' || r.triageStatus === 'Public' || r.triageStatus === 'Verified' || r.verificationScore >= 3);
 
   activeReports.forEach(report => {
     const lat = report.lastSeenLocation.latitude;
@@ -993,7 +1203,7 @@ function renderMapMarkers() {
           <span class="status-badge ${report.status.toLowerCase()}">${statusText}</span>
         </div>
         <div style="margin: 6px 0;">${badgeHtml}</div>
-        ${photoUrl ? `<img src="${photoUrl}" class="map-popup-image" alt="${report.fullName}">` : ''}
+        ${getAvatarHtml(report.photoUrl, 'map-popup-image', report.fullName, '', 32)}
         <div class="map-popup-field">
           <strong>${t.popup_last_seen}</strong> ${report.lastSeenLocation.description}
         </div>
@@ -1003,7 +1213,7 @@ function renderMapMarkers() {
           <span>${formatDate(report.reportedAt, state.lang)}</span>
         </div>
         <button type="button" class="popup-details-btn" onclick="openReportDetailsModal('${report.id}')">
-          🔍 Ver Detalles, Línea de Tiempo y Votar / View Timeline & Vote (${report.timeline ? report.timeline.length : 0} updates)
+          ${t.popup_view_details} (${report.timeline ? report.timeline.length : 0} ${t.popup_updates})
         </button>
       </div>
     `;
@@ -1045,8 +1255,8 @@ function renderSidebar() {
     return;
   }
   
-  // Only display approved records to the public
-  const approvedReports = getFilteredReports().filter(r => r.triageStatus === 'Approved');
+  // Only display approved/public records to the public
+  const approvedReports = getFilteredReports().filter(r => r.triageStatus === 'Approved' || r.triageStatus === 'Public' || r.triageStatus === 'Verified' || r.verificationScore >= 3);
 
   if (approvedReports.length === 0) {
     container.innerHTML = `
@@ -1063,12 +1273,11 @@ function renderSidebar() {
     card.className = 'person-card';
     card.dataset.id = report.id;
     
-    const photoSrc = report.photoUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200';
     const statusText = getLocalizedStatusText(report.status);
     const badgeHtml = getVerificationBadgeHtml(report);
 
     card.innerHTML = `
-      <img src="${photoSrc}" class="person-avatar" alt="${report.fullName}">
+      ${getAvatarHtml(report.photoUrl, 'person-avatar', report.fullName, '', 28)}
       <div class="person-info">
         <div>
           <div style="display: flex; justify-content: space-between; align-items: start;">
@@ -1096,11 +1305,12 @@ function renderSidebar() {
       const lat = report.lastSeenLocation.latitude;
       const lng = report.lastSeenLocation.longitude;
       
-      state.map.setView([lat, lng], 15);
-      
-      const marker = state.markers[report.id];
-      if (marker) {
-        marker.openPopup();
+      if (state.map && state.mapVisible !== false) {
+        state.map.setView([lat, lng], 15);
+        const marker = state.markers[report.id];
+        if (marker) {
+          marker.openPopup();
+        }
       }
       openReportDetailsModal(report.id);
     });
@@ -1110,7 +1320,7 @@ function renderSidebar() {
 }
 
 function getPeopleForFacility(facility) {
-  const approvedReports = state.reports.filter(r => r.triageStatus === 'Approved');
+  const approvedReports = state.reports.filter(r => r.triageStatus === 'Approved' || r.triageStatus === 'Public' || r.triageStatus === 'Verified' || r.verificationScore >= 3);
   return approvedReports.filter(report => {
     if (report.facilityId === facility.id) return true;
     const desc = (report.lastSeenLocation.description || '').toLowerCase();
@@ -1203,9 +1413,8 @@ function renderFacilitiesSidebar(container, t) {
           peopleHere.forEach(p => {
             const item = document.createElement('div');
             item.className = 'roster-item';
-            const photoSrc = p.photoUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200';
             item.innerHTML = `
-              <img src="${photoSrc}" class="roster-avatar" alt="${p.fullName}">
+              ${getAvatarHtml(p.photoUrl, 'roster-avatar', p.fullName, '', 18)}
               <div class="roster-info">
                 <div class="roster-name">${p.fullName} <span style="font-size: 0.7rem; color: var(--text-muted);">(${getLocalizedStatusText(p.status)})</span></div>
                 <div class="roster-notes">${truncateText(p.medicalCondition || p.lastSeenLocation.description, 45)}</div>
@@ -1228,9 +1437,14 @@ function renderFacilitiesSidebar(container, t) {
     card.addEventListener('click', () => {
       document.querySelectorAll('.facility-card, .person-card').forEach(c => c.classList.remove('selected'));
       card.classList.add('selected');
-      state.map.setView([fac.latitude, fac.longitude], 16);
-      const m = state.markers[`fac-${fac.id}`];
-      if (m) m.openPopup();
+      if (state.mapVisible === false) {
+        applyMapView(true);
+      }
+      if (state.map) {
+        state.map.setView([fac.latitude, fac.longitude], 16);
+        const m = state.markers[`fac-${fac.id}`];
+        if (m) m.openPopup();
+      }
     });
 
     container.appendChild(card);
@@ -1391,6 +1605,7 @@ function initEventListeners() {
   const detailsModal = document.getElementById('report-details-modal');
   if (closeDetailsBtn && detailsModal) {
     closeDetailsBtn.addEventListener('click', () => {
+      state.currentOpenReportId = null;
       detailsModal.style.display = 'none';
     });
   }
@@ -1431,11 +1646,22 @@ function initEventListeners() {
       applyLanguage(nextLang);
     });
   }
+
+  // Map Toggle Button
+  const mapToggleBtn = document.getElementById('btn-map-toggle');
+  if (mapToggleBtn) {
+    mapToggleBtn.addEventListener('click', () => {
+      applyMapView(!state.mapVisible);
+    });
+  }
 }
 
 // Handle Map Pin Selection workflow
 function enablePinningMode() {
   state.pinningMode = true;
+  if (state.mapVisible === false) {
+    applyMapView(true);
+  }
   const pickerText = document.getElementById('btn-pick-location-text');
   if (pickerText) {
     pickerText.textContent = translations[state.lang].btn_pick_location_active;
@@ -1536,7 +1762,7 @@ async function submitReportForm(formElement, callback) {
       longitude: lng,
       description: locationDesc
     },
-    photoUrl: photoUrlInput || null,
+    photoUrl: resolvePhotoUrl(photoUrlInput) || null,
     reportedAt: new Date().toISOString(),
     reportedBy: {
       name: reporterName,
