@@ -42,7 +42,7 @@ function getAvatarHtml(url, className, altText = '', customStyle = '', iconSize 
   const hiddenSilhouetteStyle = `display: none; align-items: center; justify-content: center; background-color: rgba(255, 255, 255, 0.05); color: #8a99ad; ${customStyle}`;
   const hiddenSilhouetteHtml = `<div class="${className} no-photo" title="Sin foto disponible / No photo available" style="${hiddenSilhouetteStyle}"><svg xmlns="http://www.w3.org/2000/svg" width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`;
   
-  return `<img src="${resolved}" class="${className}" style="${customStyle}" alt="${altText}" onerror="this.onerror=null; this.style.display='none'; if(this.nextElementSibling) { this.nextElementSibling.style.display='flex'; }">${hiddenSilhouetteHtml}`;
+  return `<img src="${resolved}" class="${className}" style="${customStyle}" alt="${altText}" loading="lazy" decoding="async" onerror="this.onerror=null; this.style.display='none'; if(this.nextElementSibling) { this.nextElementSibling.style.display='flex'; }">${hiddenSilhouetteHtml}`;
 }
 window.getAvatarHtml = getAvatarHtml;
 
@@ -574,6 +574,7 @@ function renderDeduplicationSection() {
 
   container.innerHTML = '';
   const renderedPairs = new Set();
+  const fragment = document.createDocumentFragment();
 
   activeReports.forEach(r1 => {
     r1.potentialDuplicates.forEach(dupId => {
@@ -616,9 +617,11 @@ function renderDeduplicationSection() {
           </button>
         </div>
       `;
-      container.appendChild(card);
+      fragment.appendChild(card);
     });
   });
+
+  container.appendChild(fragment);
 }
 
 // Render Main Audit Table with tabs
@@ -651,6 +654,7 @@ function renderAuditTable() {
   }
 
   tableBody.innerHTML = '';
+  const fragment = document.createDocumentFragment();
 
   filtered.forEach(report => {
     const tr = document.createElement('tr');
@@ -709,8 +713,10 @@ function renderAuditTable() {
         </div>`}
       </td>
     `;
-    tableBody.appendChild(tr);
+    fragment.appendChild(tr);
   });
+
+  tableBody.appendChild(fragment);
 }
 
 // Set filter tab

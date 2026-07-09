@@ -45,7 +45,7 @@ function getAvatarHtml(url, className, altText = '', customStyle = '', iconSize 
   const hiddenSilhouetteStyle = `display: none; align-items: center; justify-content: center; background-color: rgba(255, 255, 255, 0.05); color: #8a99ad; ${customStyle}`;
   const hiddenSilhouetteHtml = `<div class="${className} no-photo" title="Sin foto disponible / No photo available" style="${hiddenSilhouetteStyle}"><svg xmlns="http://www.w3.org/2000/svg" width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`;
   
-  return `<img src="${resolved}" class="${className}" style="${customStyle}" alt="${altText}" onerror="this.onerror=null; this.style.display='none'; if(this.nextElementSibling) { this.nextElementSibling.style.display='flex'; }">${hiddenSilhouetteHtml}`;
+  return `<img src="${resolved}" class="${className}" style="${customStyle}" alt="${altText}" loading="lazy" decoding="async" onerror="this.onerror=null; this.style.display='none'; if(this.nextElementSibling) { this.nextElementSibling.style.display='flex'; }">${hiddenSilhouetteHtml}`;
 }
 window.getAvatarHtml = getAvatarHtml;
 
@@ -821,6 +821,8 @@ function renderTimelineFeed(report, container) {
   
   const sorted = [...timeline].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
   
+  const fragment = document.createDocumentFragment();
+
   sorted.forEach(item => {
     const itemEl = document.createElement('div');
     itemEl.className = `timeline-item ${item.type || 'sighting'}`;
@@ -879,8 +881,10 @@ function renderTimelineFeed(report, container) {
         ${reporterDisplay ? `<div class="timeline-author">${t.card_by || 'Por:'} ${reporterDisplay}</div>` : ''}
       </div>
     `;
-    container.appendChild(itemEl);
+    fragment.appendChild(itemEl);
   });
+
+  container.appendChild(fragment);
 }
 window.renderTimelineFeed = renderTimelineFeed;
 
@@ -1268,6 +1272,8 @@ function renderSidebar() {
     return;
   }
 
+  const fragment = document.createDocumentFragment();
+
   approvedReports.forEach(report => {
     const card = document.createElement('div');
     card.className = 'person-card';
@@ -1315,8 +1321,10 @@ function renderSidebar() {
       openReportDetailsModal(report.id);
     });
 
-    container.appendChild(card);
+    fragment.appendChild(card);
   });
+
+  container.appendChild(fragment);
 }
 
 function getPeopleForFacility(facility) {
@@ -1351,6 +1359,8 @@ function renderFacilitiesSidebar(container, t) {
     `;
     return;
   }
+
+  const fragment = document.createDocumentFragment();
 
   facilities.forEach(fac => {
     const card = document.createElement('div');
@@ -1447,8 +1457,10 @@ function renderFacilitiesSidebar(container, t) {
       }
     });
 
-    container.appendChild(card);
+    fragment.appendChild(card);
   });
+
+  container.appendChild(fragment);
 }
 
 // 4. Input & Interactive Event Handling

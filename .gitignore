@@ -11,3 +11,4 @@ data/.scraper_state.json
 # Logs and npm debug files
 *.log
 npm-debug.log*
+node_modules/
